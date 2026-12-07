@@ -24,3 +24,13 @@ sh pi/dyndns.sh     # dynv6-Name + IPv6-Update alle 5 Minuten
 ```
 
 In der FRITZ!Box: Portfreigaben 80/443 (IPv4 + IPv6) auf den Pi, DNS-Rebind-Ausnahme für den dynv6-Namen.
+
+## Automatische Sicherung
+
+Jede Nacht um 3:30 Uhr committet und pusht `pi/git-sichern.sh` alle Änderungen zu GitHub
+(Cron-Eintrag des Users, Log in `~/git-sichern.log`). Einrichten auf einem neuen Pi:
+
+```sh
+( crontab -l; echo "30 3 * * * $HOME/wohnungstracker/pi/git-sichern.sh >> $HOME/git-sichern.log 2>&1" ) | crontab -
+```
+Dafür braucht der Pi einen Deploy-Key mit Schreibrecht (GitHub → Settings → Deploy keys).
