@@ -39,5 +39,5 @@ Dafür braucht der Pi einen Deploy-Key mit Schreibrecht (GitHub → Settings →
 
 Die Datenbank ist nicht im Repo. Ein Windows-PC holt sie einmal täglich ab (Aufgabenplanung
 „Wohnungstracker DB-Sicherung“, bei Anmeldung + stündlicher Nachholversuch): `pi/db-export.sh`
-erzeugt auf dem Pi eine konsistente, gepackte Kopie, der PC lädt sie per scp und behält 30 Stände.
+erzeugt auf dem Pi eine konsistente, gepackte Kopie, der PC lädt sie per scp und behält die erste Sicherung jeder Woche dauerhaft, alle anderen 14 Tage.
 Wiederherstellen: `.db.gz` entpacken, als `wohnungen.db` in den Ordner legen, Dienst neu starten.
