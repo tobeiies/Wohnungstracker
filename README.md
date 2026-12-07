@@ -34,3 +34,10 @@ Jede Nacht um 3:30 Uhr committet und pusht `pi/git-sichern.sh` alle Änderungen 
 ( crontab -l; echo "30 3 * * * $HOME/wohnungstracker/pi/git-sichern.sh >> $HOME/git-sichern.log 2>&1" ) | crontab -
 ```
 Dafür braucht der Pi einen Deploy-Key mit Schreibrecht (GitHub → Settings → Deploy keys).
+
+## Datenbank-Sicherung
+
+Die Datenbank ist nicht im Repo. Ein Windows-PC holt sie einmal täglich ab (Aufgabenplanung
+„Wohnungstracker DB-Sicherung“, bei Anmeldung + stündlicher Nachholversuch): `pi/db-export.sh`
+erzeugt auf dem Pi eine konsistente, gepackte Kopie, der PC lädt sie per scp und behält 30 Stände.
+Wiederherstellen: `.db.gz` entpacken, als `wohnungen.db` in den Ordner legen, Dienst neu starten.
