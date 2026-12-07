@@ -1,0 +1,8 @@
+Wohnungstracker auf dem Raspberry Pi
+====================================
+1) Ordner kopieren (PowerShell am PC, Backups weglassen):
+   scp -r C:\Users\nelles\wohnungstracker pi@wohnungspi.local:~/
+2) Auf dem Pi:
+   cd ~/wohnungstracker && sh pi/setup.sh
+   -> richtet Dienst (Oberflaeche), taeglichen Scan um 7 Uhr und Zeitzone ein.
+3) Am PC die Windows-Aufgabe "Wohnungstracker Duesseldorf" deaktivieren.

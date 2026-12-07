@@ -1,0 +1,11 @@
+# Daten & Laufzeit-Dateien (nicht ins Repo)
+wohnungen.db
+wohnungen.db-*
+demo.db
+*.log
+letzter_lauf.txt
+report.html
+scan_status.json
+__pycache__/
+backup/
+debug/

@@ -1,0 +1,53 @@
+[
+  {
+    "name": "Unser Radius",
+    "standard": false,
+    "filter": {
+      "zone": "Unser Radius",
+      "areas": [],
+      "roomsMin": "2",
+      "roomsMax": "3",
+      "sqmMin": "",
+      "sqmMax": "",
+      "coldMax": "",
+      "warmMax": "1400",
+      "provider": "all",
+      "feats": [],
+      "q": ""
+    }
+  },
+  {
+    "name": "New2411",
+    "standard": true,
+    "filter": {
+      "move": "all",
+      "moveOpen": false,
+      "zone": "",
+      "areas": [
+        "Volmerswerth",
+        "Friedrichstadt",
+        "Oberbilk",
+        "Unterbilk",
+        "Düsseltal",
+        "Flingern-Nord",
+        "Flingern-Süd",
+        "Altstadt",
+        "Carlstadt",
+        "Derendorf",
+        "Golzheim",
+        "Pempelfort",
+        "Stadtmitte",
+        "Mörsenbroich"
+      ],
+      "roomsMin": "2",
+      "roomsMax": "3",
+      "sqmMin": "",
+      "sqmMax": "",
+      "coldMax": "1000",
+      "warmMax": "1200",
+      "provider": "all",
+      "feats": [],
+      "q": ""
+    }
+  }
+]

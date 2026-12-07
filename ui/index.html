@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wohnungsmarkt Düsseldorf</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f3f0;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --accent: #2a78d6; --accent-wash: rgba(42,120,214,0.10);
+  --good: #006300; --critical: #d03b3b; --star: #c98500;
+  --seq: #cde2fb,#9ec5f4,#6da7ec,#3987e5,#256abf,#184f95,#0d366b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232322;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --accent: #3987e5; --accent-wash: rgba(57,135,229,0.16);
+    --good: #0ca30c; --critical: #e66767; --star: #eda100;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232322;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --accent: #3987e5; --accent-wash: rgba(57,135,229,0.16);
+  --good: #0ca30c; --critical: #e66767; --star: #eda100;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 28px;
+  background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1000; }
+header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+header .meta { color: var(--ink-2); font-size: 13px; }
+header .spacer { flex: 1; }
+button, select, input { font: inherit; color: var(--ink); }
+.btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:disabled { opacity: .55; cursor: default; }
+.demo { background: #fab219; color: #0b0b0b; font-weight: 600; padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+nav.tabs { display: flex; gap: 4px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--border); }
+nav.tabs button { border: 0; background: none; padding: 10px 14px; cursor: pointer; color: var(--ink-2);
+  border-bottom: 2px solid transparent; }
+nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 14px 28px;
+  background: var(--surface); border-bottom: 1px solid var(--border); }
+.f { display: flex; flex-direction: column; gap: 3px; }
+.f label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.f select, .f input { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; height: 32px; }
+.f input[type=number] { width: 78px; }
+.range { display: flex; gap: 4px; align-items: center; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; height: 32px; }
+.seg button { border: 0; background: var(--surface); padding: 0 10px; cursor: pointer; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.dd { position: relative; }
+.dd > button { height: 32px; min-width: 190px; text-align: left; border: 1px solid var(--border);
+  border-radius: 7px; background: var(--surface); padding: 0 10px; cursor: pointer; }
+.dd-panel { display: none; position: absolute; top: 36px; left: 0; z-index: 1100; width: 560px; max-height: 460px; overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.18); columns: 2; column-gap: 18px; }
+.dd.open .dd-panel { display: block; }
+.dd-group { break-inside: avoid; margin-bottom: 10px; }
+.dd-zones { column-span: all; display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--grid); }
+.dd-zones button { border: 1px solid var(--border); background: var(--surface); border-radius: 16px; padding: 4px 12px; cursor: pointer; }
+.dd-zones button.on { background: var(--accent-wash); border-color: var(--accent); font-weight: 600; }
+.dd-zones .lbl { width: 100%; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+#profileSel { min-width: 170px; }
+.dd-group > label { font-weight: 600; }
+.dd-group .sts { padding-left: 20px; display: flex; flex-direction: column; }
+.dd-panel label { cursor: pointer; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.dd-panel .cnt { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; }
+main { padding: 22px 28px 60px; max-width: 1500px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .k { color: var(--ink-2); font-size: 13px; }
+.tile .v { font-size: 28px; font-weight: 650; margin-top: 2px; }
+.tile .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.card .sub { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 10px; }
+.card.wide { grid-column: 1 / -1; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .lbl { fill: var(--ink-2); font-size: 12px; }
+.chart .val { fill: var(--ink); font-size: 11.5px; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--ink-2); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+.hit { fill: transparent; cursor: pointer; }
+.bar { transition: opacity .1s; }
+#filterToggle { display: none; }
+.mcard { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 4px 2px; }
+.mcard .t { font-weight: 600; line-height: 1.3; }
+.mcard .m { color: var(--ink-2); font-size: 13px; grid-column: 1 / -1; }
+.mcard .p { font-size: 15px; grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
+.mcard .p b { font-weight: 650; }
+.mcard .pills { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mcard .star { font-size: 22px; padding: 0 4px; }
+.msort { height: 30px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); margin-left: 8px; }
+@media (max-width: 760px) {
+  header { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  header h1 { font-size: 15px; flex: 1; } header .spacer { display: none; }
+  header .meta { order: 3; width: 100%; font-size: 12px; }
+  header .btn { padding: 6px 10px; }
+  nav.tabs { padding: 0 6px; overflow-x: auto; }
+  nav.tabs button { padding: 10px 10px; white-space: nowrap; }
+  #filterToggle { display: block; margin: 10px 12px 0; width: calc(100% - 24px); padding: 9px; font-weight: 600; }
+  .filters { display: none; padding: 12px; gap: 12px; }
+  .filters.mopen { display: flex; }
+  .filters .f { width: 100%; }
+  .filters .seg { height: 38px; max-width: 100%; overflow-x: auto; }
+  .filters .seg button { padding: 0 12px; white-space: nowrap; }
+  .f select, .f input, .dd > button { height: 38px; font-size: 16px; }
+  .f input[type=number] { width: 100%; }
+  .range { width: 100%; } .range > * { flex: 1; }
+  .dd > button { width: 100%; }
+  .dd-panel { position: fixed; top: 60px; left: 8px; right: 8px; width: auto; max-height: 75vh; columns: 1; }
+  main { padding: 12px 10px 60px; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .tile { padding: 10px 12px; } .tile .v { font-size: 22px; }
+  .grid { grid-template-columns: 1fr; }
+  .card { padding: 12px; }
+  .tbar { flex-wrap: wrap; gap: 6px; padding: 8px 10px; } .tbar .hint { display: none; }
+  .mvlegend { margin-left: 0; }
+  table.list td { padding: 8px 10px; }
+  #map { height: 68vh; min-height: 360px; }
+  .maplegend { flex-wrap: wrap; } #mapInfo { width: 100%; }
+  aside#drawer { width: 100vw; padding: 14px 14px 40px; }
+  aside#drawer .close { position: sticky; top: 0; float: right; z-index: 5; font-size: 18px; padding: 6px 14px; }
+  dl.kv { grid-template-columns: 112px 1fr; }
+  textarea { font-size: 16px; }
+}
+.bar.hover { opacity: .75; }
+#tip { position: fixed; pointer-events: none; z-index: 2000; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; max-width: 280px; }
+#tip .t { color: var(--ink-2); font-size: 12px; margin-bottom: 2px; }
+#tip .row { display: flex; align-items: center; gap: 6px; }
+#tip .row b { font-variant-numeric: tabular-nums; }
+#tip .key { width: 12px; height: 2px; display: inline-block; }
+table.list { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); }
+table.list th { text-align: left; font-weight: 600; color: var(--ink-2); padding: 8px; border-bottom: 1px solid var(--axis);
+  position: sticky; top: 59px; background: var(--surface); cursor: pointer; user-select: none; white-space: nowrap; }
+table.list th.num, table.list td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.list td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+table.list tr.r:hover td { background: var(--surface-2); cursor: pointer; }
+table.list tr.gone td { color: var(--muted); }
+.star { cursor: pointer; font-size: 16px; color: var(--muted); background: none; border: 0; padding: 0; }
+.star.on { color: var(--star); }
+.pill { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); color: var(--ink-2); white-space: nowrap; }
+.pill.priv { border-color: var(--s2); }
+.pill.drop { color: var(--good); border-color: var(--good); }
+.pill.feat { background: var(--accent-wash); border-color: transparent; color: var(--ink); margin: 1px 3px 1px 0; }
+.pill.new { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; letter-spacing: .03em; margin-right: 6px; }
+table.list tr.unseen td { font-weight: 600; }
+.mv { display: inline-block; padding: 1px 7px; border-radius: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mv.yellow { background: rgba(240, 190, 0, .30); }
+.mv.green { background: rgba(12, 163, 12, .25); }
+.mvlegend { display: inline-flex; gap: 10px; align-items: center; margin-left: 14px; font-size: 12px; }
+#dmap { height: 230px; border-radius: 10px; border: 1px solid var(--border); margin-top: 12px; }
+.tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.tbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; color: var(--ink-2); }
+#map { height: calc(100vh - 260px); min-height: 480px; border-radius: 12px; border: 1px solid var(--border); }
+.maplegend { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--ink-2); font-size: 12.5px; }
+.maplegend .ramp { display: flex; } .maplegend .ramp span { width: 26px; height: 10px; }
+aside#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: var(--surface);
+  border-left: 1px solid var(--border); box-shadow: -10px 0 40px rgba(0,0,0,.15); z-index: 1500;
+  transform: translateX(105%); transition: transform .18s; overflow: auto; padding: 20px 22px; }
+aside#drawer.open { transform: none; }
+aside#drawer h2 { font-size: 17px; margin: 0 30px 4px 0; }
+aside#drawer .close { position: absolute; top: 14px; right: 16px; }
+dl.kv { display: grid; grid-template-columns: 150px 1fr; gap: 5px 12px; margin: 14px 0; font-size: 13px; }
+dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+textarea { width: 100%; min-height: 90px; font: inherit; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.hint { color: var(--muted); font-size: 12px; }
+.empty { padding: 40px; text-align: center; color: var(--ink-2); }
+.hidden { display: none !important; }
+a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wohnungsmarkt Düsseldorf</h1>
+  <span id="demo" class="demo hidden">DEMO-DATEN</span>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <button class="btn primary" id="scanBtn" title="Startet einen Scan bei ImmoScout24">Jetzt scannen</button>
+  <button class="btn" id="themeBtn" title="Hell/Dunkel">◐</button>
+</header>
+<nav class="tabs">
+  <button data-tab="overview" class="on">Übersicht</button>
+  <button data-tab="list">Inserate</button>
+  <button data-tab="map">Karte</button>
+  <button data-tab="watch">Merkliste</button>
+</nav>
+<button class="btn" id="filterToggle">Filter</button>
+<div class="filters">
+  <div class="f"><label>Suchprofil</label>
+    <div class="range"><select id="profileSel"></select>
+      <button class="btn" id="profileSave" title="Aktuelle Filter als Suchprofil speichern">Speichern</button>
+      <button class="btn" id="profileDel" title="Ausgewähltes Suchprofil löschen">✕</button></div></div>
+  <div class="f"><label>Erschienen</label>
+    <div class="seg" data-filter="period">
+      <button data-v="all">Alle</button><button data-v="1" title="heute neu erschienen">0 T</button><button data-v="7">7 T</button><button data-v="30">30 T</button><button data-v="90">90 T</button>
+    </div></div>
+  <div class="f"><label>Status</label>
+    <div class="seg" data-filter="status">
+      <button data-v="active">Aktiv</button><button data-v="gone">Vom Markt</button><button data-v="all">Alle</button>
+    </div></div>
+  <div class="f"><label>Gebiet</label>
+    <div class="dd" id="areaDD"><button id="areaBtn">Ganz Düsseldorf</button><div class="dd-panel" id="areaPanel"></div></div></div>
+  <div class="f"><label>Zimmer</label><div class="range"><input type="number" step="0.5" min="1" id="roomsMin" placeholder="von">–<input type="number" step="0.5" min="1" id="roomsMax" placeholder="bis"></div></div>
+  <div class="f"><label>Fläche m²</label><div class="range"><input type="number" min="0" id="sqmMin" placeholder="von">–<input type="number" min="0" id="sqmMax" placeholder="bis"></div></div>
+  <div class="f"><label>Kalt max €</label><input type="number" min="0" step="50" id="coldMax"></div>
+  <div class="f"><label>Warm max €</label><input type="number" min="0" step="50" id="warmMax"></div>
+  <div class="f"><label>Einzug</label>
+    <div class="range"><div class="seg" data-filter="move">
+      <button data-v="all">Alle</button><button data-v="yellow" title="Einzug ab Mitte Februar (gelb + grün)"><span class="mv yellow">ab Mitte Feb.</span></button><button data-v="green" title="Einzug ab Mitte März (grün)"><span class="mv green">ab Mitte März</span></button>
+    </div><div class="seg"><button id="moveOpen" title="Inserate ohne festes Datum (nach Vereinbarung, keine Angabe) trotzdem zeigen">+ ohne Datum</button></div></div></div>
+  <div class="f"><label>Anbieter</label>
+    <div class="seg" data-filter="provider">
+      <button data-v="all">Alle</button><button data-v="private">Privat</button><button data-v="agent">Makler</button>
+    </div></div>
+  <div class="f"><label>Ausstattung</label>
+    <div class="seg" id="featSeg">
+      <button data-v="Balkon/Terrasse">Balkon</button><button data-v="Einbauküche">EBK</button><button data-v="Aufzug">Aufzug</button><button data-v="Neubau">Neubau</button>
+    </div></div>
+  <div class="f"><label>Suche</label><input type="search" id="q" placeholder="Straße, Titel, Makler …"></div>
+  <div class="f"><label>&nbsp;</label><button class="btn" id="resetBtn">Zurücksetzen</button></div>
+</div>
+
+<main>
+  <section id="tab-overview">
+    <div class="tiles" id="tiles"></div>
+    <div class="grid">
+      <div class="card wide"><h3>Aktive Inserate pro Tag</h3><div class="sub">Wie viel Angebot ist gerade auf dem Markt (alle Filter außer Status &amp; Erschienen)</div><div class="chart" id="cActive"></div></div>
+      <div class="card"><h3>Neue Inserate pro Woche</h3><div class="sub">Angebotsfluss – wie viele Wohnungen kommen neu dazu</div><div class="chart" id="cNew"></div></div>
+      <div class="card"><h3>Kaltmiete €/m² bei neuen Inseraten</h3><div class="sub">Median pro Woche – Preistrend</div><div class="chart" id="cPriceTrend"></div></div>
+      <div class="card"><h3>Wie schnell sind Wohnungen weg?</h3><div class="sub">Tage online, bis das Inserat verschwand (nur vom Markt genommene)</div><div class="chart" id="cStay"></div></div>
+      <div class="card"><h3>Nach Zimmerzahl</h3><div class="sub">Median Kaltmiete €/m² – Hover für Fläche, Miete &amp; Verweildauer</div><div class="chart" id="cRooms"></div></div>
+      <div class="card wide"><h3>Stadtteile im Vergleich</h3><div class="sub">Median Kaltmiete €/m² · Klick auf einen Balken filtert auf den Stadtteil · nur Stadtteile mit ≥ 3 Inseraten, standardmäßig die 20 mit den meisten</div><div class="chart" id="cAreas"></div>
+        <button class="btn hidden" id="areasToggle" style="margin-top:8px"></button></div>
+      <div class="card"><h3>Privat vs. Makler</h3><div class="sub">Wer bietet an und wie unterscheiden sich die Angebote</div><div id="cProvider"></div></div>
+      <div class="card"><h3>Aktivste Anbieter</h3><div class="sub">Anzahl Inserate im Filter</div><div class="chart" id="cRealtors"></div></div>
+    </div>
+    <p class="hint">„Tage bis weg“ zählt nur Inserate, deren Erscheinen beobachtet wurde – der Bestand vom ersten Scan hat unbekanntes Startdatum.
+      „Weg“ heißt offline genommen: meist vermietet, gelegentlich nur pausiert.</p>
+  </section>
+
+  <section id="tab-list" class="hidden">
+    <div class="tablewrap"><div class="tbar"><span id="listInfo"></span><span class="hint">Klick auf Zeile für Details &amp; Notizen</span></div>
+      <table class="list" id="listTable"></table></div>
+  </section>
+
+  <section id="tab-map" class="hidden">
+    <div class="maplegend"><span>Kaltmiete €/m²:</span><span id="mapLo"></span><span class="ramp" id="mapRamp"></span><span id="mapHi"></span>
+      <span class="hint" id="mapInfo"></span></div>
+    <div id="map"></div>
+  </section>
+
+  <section id="tab-watch" class="hidden">
+    <h3 style="font-size:15px;margin:4px 0 8px">Noch online</h3>
+    <div class="tablewrap"><div class="tbar"><span id="watchInfo"></span><span class="hint">Mit ★ in der Inserate-Liste merken – Merkliste ignoriert die Filter</span></div>
+      <table class="list" id="watchTable"></table></div>
+    <div style="display:flex;align-items:center;gap:14px;margin:24px 0 8px"><h3 style="font-size:15px;margin:0">Vom Markt verschwunden</h3>
+      <div class="seg" data-filter="goneScope"><button data-v="watch">nur gemerkte</button><button data-v="all">alle (mit Filtern aus „Inserate“)</button></div></div>
+    <div class="tablewrap"><div class="tbar"><span id="watchGoneInfo"></span><span class="hint">„Tage“ = so lange war das Inserat online</span></div>
+      <table class="list" id="watchGoneTable"></table></div>
+  </section>
+</main>
+
+<aside id="drawer"><button class="btn close" id="drawerClose">✕</button><div id="drawerBody"></div></aside>
+<div id="tip"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+// ------------------------------------------------------------------ Hilfen
+const $ = s => document.querySelector(s);
+const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = (v, f = nf0, u = "") => v == null || isNaN(v) ? "–" : f.format(v) + u;
+const eur = v => fmt(v, nf0, " €");
+const DAY = 864e5;
+const toD = s => new Date(s + "T00:00:00");
+const iso = d => d.toISOString().slice(0, 10);
+const dShort = s => { const d = toD(s); return d.getDate() + "." + (d.getMonth() + 1) + "."; };
+const dLong = s => s ? toD(s).toLocaleDateString("de-DE") : "–";
+function median(a) { a = a.filter(x => x != null && !isNaN(x)).sort((x, y) => x - y);
+  if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null) e.append(k.nodeType ? k : String(k));
+  return e;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function s(tag, attrs = {}, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ------------------------------------------------------------------ Tooltip
+const tip = $("#tip");
+function showTip(ev, title, rows) {
+  tip.replaceChildren(el("div", { class: "t" }, title),
+    ...rows.map(([val, label, color]) => el("div", { class: "row" },
+      color ? el("span", { class: "key", style: `background:${color}` }) : null, el("b", {}, val), " ", label)));
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.style.display = "none";
+
+// ------------------------------------------------------------------ Diagramme
+function niceTicks(max, n = 4) {
+  if (!max || max <= 0) return [0, 1];
+  const raw = max / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw);
+  const out = []; for (let v = 0; v <= max + step * 0.001; v += step) out.push(v);
+  if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
+  return out;
+}
+
+function lineChart(host, pts, { h = 220, yFmt = v => nf0.format(v), label = "", min0 = true } = {}) {
+  host.replaceChildren();
+  if (pts.length < 2) { host.append(el("div", { class: "empty" }, "Noch zu wenig Daten")); return; }
+  const W = host.clientWidth || 600, m = { t: 10, r: 14, b: 24, l: 44 };
+  const ys = pts.map(p => p.y).filter(v => v != null);
+  let lo = min0 ? 0 : Math.min(...ys), hi = Math.max(...ys);
+  let ticks;
+  if (min0) { ticks = niceTicks(hi); } else {
+    const pad = (hi - lo) * 0.15 || 1; lo -= pad; hi += pad;
+    const st = niceTicks(hi - lo)[1]; lo = Math.floor(lo / st) * st;
+    ticks = []; for (let v = lo; v <= hi + st; v += st) { ticks.push(v); if (v >= hi) break; }
+  }
+  const yMax = ticks[ticks.length - 1], yMin = ticks[0];
+  const x0 = toD(pts[0].x).getTime(), x1 = toD(pts[pts.length - 1].x).getTime();
+  const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (v - yMin) / (yMax - yMin || 1)) * (h - m.t - m.b);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${h}`, height: h });
+  for (const t of ticks) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === yMin ? css("--axis") : css("--grid"), "stroke-width": 1 }));
+    svg.append(s("text", { x: m.l - 8, y: Y(t) + 4, "text-anchor": "end" }, yFmt(t)));
+  }
+  const every = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor((W - m.l - m.r) / 70))));
+  pts.forEach((p, i) => { if (i % every === 0)
+    svg.append(s("text", { x: X(toD(p.x).getTime()), y: h - 6, "text-anchor": "middle" }, dShort(p.x))); });
+  const color = css("--s1");
+  let d = "", pen = false;
+  for (const p of pts) { if (p.y == null) { pen = false; continue; }
+    d += (pen ? "L" : "M") + X(toD(p.x).getTime()).toFixed(1) + "," + Y(p.y).toFixed(1); pen = true; }
+  svg.append(s("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const cross = s("line", { y1: m.t, y2: h - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" });
+  const dot = s("circle", { r: 4.5, fill: color, stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" });
+  svg.append(cross, dot);
+  const hit = s("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: h, class: "hit" });
+  hit.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * W / r.width;
+    let best = null, bd = Infinity;
+    for (const p of pts) { if (p.y == null) continue; const dd = Math.abs(X(toD(p.x).getTime()) - mx); if (dd < bd) { bd = dd; best = p; } }
+    if (!best) return;
+    const px = X(toD(best.x).getTime());
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", px); dot.setAttribute("cy", Y(best.y)); dot.setAttribute("visibility", "visible");
+    showTip(ev, best.title || dLong(best.x), [[yFmt(best.y), label, color], ...(best.extra || [])]);
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+  svg.append(hit);
+  host.append(svg);
+}
+
+function barChart(host, bars, { h = 220, yFmt = v => nf0.format(v), color = "--s1" } = {}) {
+  host.replaceChildren();
+  if (!bars.length) { host.append(el("div", { class: "empty" }, "Keine Daten im Filter")); return; }
+  const W = host.clientWidth || 600, m = { t: 18, r: 8, b: 26, l: 40 };
+  const ticks = niceTicks(Math.max(...bars.map(b => b.v)));
+  const yMax = ticks[ticks.length - 1];
+  const bw = (W - m.l - m.r) / bars.length, gap = Math.max(2, Math.min(10, bw * 0.25));
+  const Y = v => m.t + (1 - v / yMax) * (h - m.t - m.b);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${h}`, height: h });
+  for (const t of ticks) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? css("--axis") : css("--grid") }));
+    svg.append(s("text", { x: m.l - 8, y: Y(t) + 4, "text-anchor": "end" }, yFmt(t)));
+  }
+  const fill = css(color), labEvery = Math.ceil(bars.length / Math.max(1, Math.floor((W - m.l) / 46)));
+  bars.forEach((b, i) => {
+    const x = m.l + i * bw + gap / 2, w = bw - gap, y = Y(b.v), bh = Math.max(0, Y(0) - y);
+    const r = Math.min(4, w / 2, bh);
+    const p = s("path", { class: "bar", fill, d: bh > 0 ?
+      `M${x},${Y(0)}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${Y(0)}Z` : "" });
+    svg.append(p);
+    if (i % labEvery === 0) svg.append(s("text", { x: x + w / 2, y: h - 8, "text-anchor": "middle" }, b.label));
+    const hit = s("rect", { x: m.l + i * bw, y: m.t, width: bw, height: h - m.t - m.b, class: "hit" });
+    hit.addEventListener("pointermove", ev => { p.classList.add("hover"); showTip(ev, b.title || b.label, b.rows || [[yFmt(b.v), "", fill]]); });
+    hit.addEventListener("pointerleave", () => { p.classList.remove("hover"); hideTip(); });
+    svg.append(hit);
+  });
+  host.append(svg);
+}
+
+function hbarChart(host, rows, { fmtV = v => nf0.format(v), onClick, color = "--s1", labelW = 150 } = {}) {
+  host.replaceChildren();
+  if (!rows.length) { host.append(el("div", { class: "empty" }, "Keine Daten im Filter")); return; }
+  const W = host.clientWidth || 600, rh = 24, h = rows.length * rh + 4, valW = 56;
+  const max = Math.max(...rows.map(r => r.v)), fill = css(color);
+  const X = v => v / max * (W - labelW - valW - 8);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${h}`, height: h });
+  svg.append(s("line", { x1: labelW, x2: labelW, y1: 0, y2: h, stroke: css("--axis") }));
+  rows.forEach((r, i) => {
+    const y = i * rh + 4, bh = rh - 8, w = Math.max(1, X(r.v)), rr = Math.min(4, w, bh / 2);
+    svg.append(s("text", { x: labelW - 8, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, r.label));
+    const p = s("path", { class: "bar", fill, d: `M${labelW},${y}H${labelW + w - rr}Q${labelW + w},${y} ${labelW + w},${y + rr}V${y + bh - rr}Q${labelW + w},${y + bh} ${labelW + w - rr},${y + bh}H${labelW}Z` });
+    svg.append(p);
+    svg.append(s("text", { x: labelW + w + 6, y: y + bh / 2 + 4, class: "val" }, fmtV(r.v)));
+    const hit = s("rect", { x: 0, y: i * rh, width: W, height: rh, class: "hit" });
+    hit.addEventListener("pointermove", ev => { p.classList.add("hover"); showTip(ev, r.label, r.rows || [[fmtV(r.v), "", fill]]); });
+    hit.addEventListener("pointerleave", () => { p.classList.remove("hover"); hideTip(); });
+    if (onClick) hit.addEventListener("click", () => onClick(r));
+    svg.append(hit);
+  });
+  host.append(svg);
+}
+
+// ------------------------------------------------------------------ Zustand & Filter
+let DATA = null, ALL = [], TODAY = null;
+const DEFAULTS = { goneScope: "all", move: "all", moveOpen: false, period: "all", status: "active", provider: "all", zone: "", profile: "", areas: [], roomsMin: "", roomsMax: "",
+  sqmMin: "", sqmMax: "", coldMax: "", warmMax: "", q: "", feats: [], tab: "overview", sort: ["first_seen", -1], limit: 200 };
+const FIRST_VISIT = !localStorage.getItem("wt-filter");
+let F = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("wt-filter") || "{}"));
+const PROFILE_KEYS = ["move", "moveOpen", "zone", "areas", "roomsMin", "roomsMax", "sqmMin", "sqmMax", "coldMax", "warmMax", "provider", "feats", "q"];
+const pick = () => Object.fromEntries(PROFILE_KEYS.map(k => [k, F[k]]));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function pip(lat, lon, poly) { // Punkt-in-Polygon (Ray Casting), poly = [[lat, lon], ...]
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inZone(r, name) {
+  const z = DATA.gebiete[name]; if (!z) return true;
+  if (r.lat && r.lon && z.polygon && z.polygon.length > 2) return pip(r.lat, r.lon, z.polygon);
+  return (z.stadtteile || []).includes(r.stadtteil);
+}
+const save = () => localStorage.setItem("wt-filter", JSON.stringify(F));
+
+const num = id => { const v = F[id]; return v === "" || v == null ? null : +v; };
+function baseFilter(r, ignoreGeo) { ignoreGeo = ignoreGeo === true; // alles ausser Status & Zeitraum
+  if (!ignoreGeo && F.zone && !inZone(r, F.zone)) return false;
+  if (!ignoreGeo && F.areas.length && !F.areas.includes(r.stadtteil || "Unbekannt")) return false;
+  if (F.move !== "all") {
+    if (!r.move) { if (!F.moveOpen) return false; }
+    else { const c = moveClass(r.move); if (F.move === "green" ? c !== "green" : !c) return false; }
+  }
+  const rm = num("roomsMin"), rM = num("roomsMax"), sm = num("sqmMin"), sM = num("sqmMax"), cM = num("coldMax"), wM = num("warmMax");
+  if (rm != null && !(r.rooms >= rm)) return false;
+  if (rM != null && !(r.rooms <= rM)) return false;
+  if (sm != null && !(r.sqm >= sm)) return false;
+  if (sM != null && !(r.sqm <= sM)) return false;
+  if (cM != null && !(r.cold_rent <= cM)) return false;
+  if (wM != null && !(r.warm_rent <= wM)) return false;
+  if (F.feats.length && !F.feats.every(f => r.feat.includes(f))) return false;
+  if (F.provider === "private" && r.private !== 1) return false;
+  if (F.provider === "agent" && r.private !== 0) return false;
+  if (F.q) { const q = F.q.toLowerCase();
+    if (![r.title, r.address, r.realtor, r.stadtteil, r.my_status, r.note].some(x => x && x.toLowerCase().includes(q))) return false; }
+  return true;
+}
+const inPeriod = r => F.period === "all" || (TODAY - toD(r.first_seen)) / DAY < +F.period;
+const statusOk = r => F.status === "all" || (F.status === "active" ? !r.gone_since : !!r.gone_since);
+
+// Einzug: ab Mitte Februar gelb, ab Mitte Maerz gruen (jeweils das naechste kommende Datum)
+const MOVE_YELLOW = { m: 2, d: 15 }, MOVE_GREEN = { m: 3, d: 15 };
+const MONTHS = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
+function parseMove(t) {
+  if (!t) return null;
+  const s = String(t).toLowerCase();
+  let m = s.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{2,4})/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1]); }
+  m = s.match(/(\d{1,2})\.\s*(\d{4})/) || s.match(/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[2], +m[1] - 1, 1);
+  const mi = MONTHS.findIndex(x => s.includes(x) || (x === "mär" && s.includes("maer")));
+  m = s.match(/(20\d\d)/);
+  if (mi >= 0 && m) return new Date(+m[1], mi, 1);
+  if (/sofort|kurzfristig|frei|leer/.test(s)) return TODAY;
+  return null; // "nach Vereinbarung" o. ae.
+}
+function moveClass(d) {
+  if (!d) return "";
+  const y = TODAY.getMonth() + 1 > MOVE_GREEN.m || (TODAY.getMonth() + 1 === MOVE_GREEN.m && TODAY.getDate() > MOVE_GREEN.d)
+    ? TODAY.getFullYear() + 1 : TODAY.getFullYear();
+  const g = new Date(y, MOVE_GREEN.m - 1, MOVE_GREEN.d), yl = new Date(y, MOVE_YELLOW.m - 1, MOVE_YELLOW.d);
+  return d >= g ? "green" : d >= yl ? "yellow" : "";
+}
+function moveCell(r) {
+  if (!r.available_from) return "–";
+  const txt = r.move ? (r.move === TODAY && !/\d/.test(r.available_from) ? "sofort" : dLong(iso(r.move))) : r.available_from;
+  return el("span", { class: "mv " + moveClass(r.move), title: r.available_from }, txt);
+}
+const FEAT_SHORT = { "Balkon/Terrasse": "Balkon", "Einbauküche": "EBK", "Aufzug": "Aufzug", "Keller": "Keller",
+  "Garten": "Garten", "barrierefrei": "barrierefrei", "Neubau": "Neubau", "betreutes Wohnen": "betreut" };
+
+function prep(r) {
+  r.move = parseMove(r.available_from);
+  r.eur_sqm = r.cold_rent && r.sqm ? r.cold_rent / r.sqm : null;
+  const end = r.gone_since ? toD(r.gone_since) : TODAY;
+  r.days = Math.round((end - toD(r.first_seen)) / DAY);
+  r.drop = r.first_price && r.cold_rent && r.cold_rent < r.first_price;
+  r.stadtteil = r.stadtteil || "Unbekannt";
+  try { r.feat = JSON.parse(r.features || "[]"); } catch (e) { r.feat = []; }
+  return r;
+}
+
+// ------------------------------------------------------------------ Filterleiste
+function syncControls() {
+  document.querySelectorAll(".seg[data-filter]").forEach(seg => seg.querySelectorAll("button").forEach(b =>
+    b.classList.toggle("on", b.dataset.v === F[seg.dataset.filter])));
+  for (const id of ["roomsMin", "roomsMax", "sqmMin", "sqmMax", "coldMax", "warmMax", "q"]) $("#" + id).value = F[id];
+  $("#featSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", F.feats.includes(b.dataset.v)));
+  $("#moveOpen").classList.toggle("on", !!F.moveOpen); $("#moveOpen").disabled = F.move === "all";
+  const sts = !F.areas.length ? "" : F.areas.length <= 2 ? F.areas.join(", ") : `${F.areas.length} Stadtteile`;
+  $("#areaBtn").textContent = F.zone && sts ? `${F.zone} · ${sts}` : F.zone || sts || "Ganz Düsseldorf";
+  if (DATA) syncProfiles();
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === F.tab));
+  document.querySelectorAll("main > section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tab-" + F.tab));
+  $(".filters").classList.toggle("hidden", F.tab === "watch");
+  $("#filterToggle").classList.toggle("hidden", F.tab === "watch");
+  const fc = filterCount();
+  $("#filterToggle").textContent = (F.profile ? `Filter: ${F.profile}` : "Filter") + (fc ? ` (${fc} aktiv)` : "") + " ▾";
+}
+document.querySelectorAll(".seg[data-filter]").forEach(seg => seg.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; F[seg.dataset.filter] = b.dataset.v; changed(); }));
+for (const id of ["roomsMin", "roomsMax", "sqmMin", "sqmMax", "coldMax", "warmMax", "q"])
+  $("#" + id).addEventListener("input", e => { F[id] = e.target.value; F.limit = 200; debounce(changed); });
+let dt_; const debounce = fn => { clearTimeout(dt_); dt_ = setTimeout(fn, 200); };
+$("#featSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  F.feats = F.feats.includes(b.dataset.v) ? F.feats.filter(x => x !== b.dataset.v) : [...F.feats, b.dataset.v]; changed(); });
+$("#moveOpen").onclick = () => { F.moveOpen = !F.moveOpen; changed(); };
+$("#resetBtn").onclick = () => { const tab = F.tab; F = Object.assign({}, DEFAULTS, { tab }); changed(); };
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => { F.tab = b.dataset.tab; changed(); });
+
+function buildAreaPanel() {
+  const counts = {}; for (const r of ALL) if (!r.gone_since) counts[r.stadtteil] = (counts[r.stadtteil] || 0) + 1;
+  const panel = $("#areaPanel"); panel.replaceChildren();
+  const zones = el("div", { class: "dd-zones" }, el("div", { class: "lbl" }, "Schnellauswahl"));
+  for (const name of ["", ...Object.keys(DATA.gebiete)]) {
+    const n = ALL.filter(r => !r.gone_since && (!name || inZone(r, name))).length;
+    const b = el("button", { class: F.zone === name ? "on" : "" }, (name || "Ganz Düsseldorf") + ` (${n})`);
+    b.onclick = () => { F.zone = name; changed(); buildAreaPanel(); };
+    zones.append(b);
+  }
+  zones.append(el("div", { class: "lbl", style: "margin-top:6px" }, "Zusätzlich auf Stadtteile einschränken"));
+  panel.append(zones);
+  const groups = Object.entries(DATA.bezirke);
+  const known = new Set(groups.flatMap(([, sts]) => sts));
+  const other = [...new Set(ALL.map(r => r.stadtteil))].filter(st => !known.has(st)).sort();
+  if (other.length) groups.push(["Sonstige / unbekannt", other]);
+  for (const [bz, sts] of groups) {
+    const all = el("input", { type: "checkbox" });
+    all.checked = sts.every(st => F.areas.includes(st));
+    all.indeterminate = !all.checked && sts.some(st => F.areas.includes(st));
+    all.onchange = () => { F.areas = F.areas.filter(a => !sts.includes(a)); if (all.checked) F.areas.push(...sts); changed(); buildAreaPanel(); };
+    const total = sts.reduce((a, st) => a + (counts[st] || 0), 0);
+    panel.append(el("div", { class: "dd-group" },
+      el("label", {}, all, bz, el("span", { class: "cnt" }, total)),
+      el("div", { class: "sts" }, sts.map(st => {
+        const cb = el("input", { type: "checkbox" }); cb.checked = F.areas.includes(st);
+        cb.onchange = () => { F.areas = cb.checked ? [...F.areas, st] : F.areas.filter(a => a !== st); changed(); buildAreaPanel(); };
+        return el("label", {}, cb, st, el("span", { class: "cnt" }, counts[st] || 0));
+      }))));
+  }
+}
+$("#areaBtn").onclick = e => { e.stopPropagation(); $("#areaDD").classList.toggle("open"); };
+document.addEventListener("click", e => { if (!$("#areaDD").contains(e.target)) $("#areaDD").classList.remove("open"); });
+
+function changed() { save(); syncControls(); render(); }
+
+// ------------------------------------------------------------------ Suchprofile
+function syncProfiles() {
+  const sel = $("#profileSel"), cur = DATA.profiles.find(p => p.name === F.profile);
+  const dirty = cur && !same(pick(), Object.fromEntries(PROFILE_KEYS.map(k => [k, k in cur.filter ? cur.filter[k] : DEFAULTS[k]])));
+  sel.replaceChildren(el("option", { value: "" }, "– keins –"),
+    ...DATA.profiles.map(p => el("option", { value: p.name }, p.name + (p.name === F.profile && dirty ? " (geändert)" : ""))));
+  sel.value = cur ? cur.name : "";
+  $("#profileDel").disabled = !cur;
+}
+function applyProfile(p) {
+  for (const k of PROFILE_KEYS) F[k] = structuredClone(k in p.filter ? p.filter[k] : DEFAULTS[k]);
+  F.profile = p.name; F.limit = 200;
+}
+async function storeProfiles() {
+  await fetch("/api/profiles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(DATA.profiles) });
+}
+$("#profileSel").onchange = e => {
+  const p = DATA.profiles.find(x => x.name === e.target.value);
+  if (p) applyProfile(p); else F.profile = "";
+  changed(); buildAreaPanel();
+};
+$("#profileSave").onclick = async () => {
+  const name = (prompt("Name für das Suchprofil:", F.profile || "Meine Suche") || "").trim(); if (!name) return;
+  const std = confirm("Soll dieses Profil beim Öffnen automatisch geladen werden (Standard)?");
+  if (std) DATA.profiles.forEach(p => p.standard = false);
+  const ex = DATA.profiles.find(p => p.name === name);
+  if (ex) { ex.filter = pick(); if (std) ex.standard = true; }
+  else DATA.profiles.push({ name, standard: std, filter: pick() });
+  F.profile = name; await storeProfiles(); changed();
+};
+$("#profileDel").onclick = async () => {
+  if (!F.profile || !confirm(`Suchprofil „${F.profile}“ löschen?`)) return;
+  DATA.profiles = DATA.profiles.filter(p => p.name !== F.profile); F.profile = "";
+  await storeProfiles(); changed();
+};
+
+// ------------------------------------------------------------------ Uebersicht
+function tile(k, v, sub) { return el("div", { class: "tile" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), el("div", { class: "s" }, sub || "")); }
+
+function renderOverview() {
+  const base = ALL.filter(baseFilter);
+  const sel = base.filter(inPeriod);           // Status gilt nicht fuer Marktstatistik
+  const active = base.filter(r => !r.gone_since);
+  const goneObs = sel.filter(r => r.gone_since && !r.censored);
+  const new7 = base.filter(r => !r.censored && (TODAY - toD(r.first_seen)) / DAY < 7).length;
+  const known = sel.filter(r => r.private != null);
+  const fast = goneObs.filter(r => r.days <= 7).length;
+  $("#tiles").replaceChildren(
+    tile("Aktive Inserate", fmt(active.length), `${fmt(sel.length)} im Zeitraum erfasst`),
+    tile("Neu in 7 Tagen", fmt(new7), `≈ ${fmt(new7 / 7, nf1)} pro Tag`),
+    tile("Median Kaltmiete", fmt(median(active.map(r => r.eur_sqm)), nf2, " €/m²"),
+      (F.zone || F.areas.length) ? `ganz Düsseldorf: ${fmt(median(ALL.filter(r => !r.gone_since && baseFilter(r, true)).map(r => r.eur_sqm)), nf2, " €/m²")}`
+        : `aktiv · ${eur(median(active.map(r => r.cold_rent)))} kalt`),
+    tile("Median Warmmiete", eur(median(active.map(r => r.warm_rent))), `bei ${fmt(median(active.map(r => r.sqm)))} m² Median-Fläche`),
+    tile("Median Tage bis weg", fmt(median(goneObs.map(r => r.days))), goneObs.length ? `${fmt(100 * fast / goneObs.length)} % innerhalb 7 Tagen weg` : "noch keine Daten"),
+    tile("Zuerst nur für Plus", (() => { const k = sel.filter(r => r.paywall != null); return k.length ? fmt(100 * k.filter(r => r.paywall === 1).length / k.length, nf0, " %") : "–"; })(),
+      "anfangs exklusiv für zahlende Suchende"),
+    tile("Anteil privat", known.length ? fmt(100 * known.filter(r => r.private === 1).length / known.length, nf0, " %") : "–", `${fmt(known.length)} mit Anbieter-Info`),
+  );
+
+  // aktive pro Tag
+  const days = DATA.runs.map(r => r.day);
+  const from = F.period === "all" ? null : iso(new Date(TODAY - (+F.period) * DAY));
+  const evDays = days.filter(d => !from || d >= from);
+  const cnt = {}; evDays.forEach(d => cnt[d] = 0);
+  for (const r of base) for (const d of evDays) if (r.first_seen <= d && (!r.gone_since || d < r.gone_since)) cnt[d]++;
+  lineChart($("#cActive"), evDays.map(d => ({ x: d, y: cnt[d] })), { label: "aktive Inserate" });
+
+  // Woche helper
+  const weekKey = s => { const d = toD(s), day = (d.getDay() + 6) % 7; return iso(new Date(d - day * DAY)); };
+  const fresh = sel.filter(r => !r.censored);
+  const weeks = {}; for (const r of fresh) (weeks[weekKey(r.first_seen)] ||= []).push(r);
+  const wk = Object.keys(weeks).sort();
+  barChart($("#cNew"), wk.map(w => ({ label: dShort(w), v: weeks[w].length, title: "Woche ab " + dLong(w),
+    rows: [[fmt(weeks[w].length), "neue Inserate", css("--s1")], [fmt(median(weeks[w].map(r => r.eur_sqm)), nf2, " €/m²"), "Median kalt"]] })));
+  lineChart($("#cPriceTrend"), wk.map(w => ({ x: w, y: median(weeks[w].map(r => r.eur_sqm)), title: "Woche ab " + dLong(w),
+    extra: [[fmt(weeks[w].length), "neue Inserate"]] })), { yFmt: v => nf2.format(v), label: "€/m² Median", min0: false });
+
+  // Verweildauer
+  const bins = [["1–3", 1, 3], ["4–7", 4, 7], ["8–14", 8, 14], ["15–21", 15, 21], ["22–30", 22, 30], ["31–60", 31, 60], ["> 60", 61, 1e9]];
+  barChart($("#cStay"), bins.map(([l, a, b]) => {
+    const n = goneObs.filter(r => r.days >= a && r.days <= b).length;
+    return { label: l, v: n, title: `${l} Tage online`, rows: [[fmt(n), "Inserate", css("--s1")],
+      [goneObs.length ? fmt(100 * n / goneObs.length, nf0, " %") : "–", "Anteil"]] };
+  }));
+
+  // Zimmer
+  const rk = r => r.rooms == null ? null : r.rooms >= 5 ? "5+" : String(Math.floor(r.rooms));
+  const rooms = {}; for (const r of sel) { const k = rk(r); if (k) (rooms[k] ||= []).push(r); }
+  barChart($("#cRooms"), Object.keys(rooms).sort().map(k => {
+    const rs = rooms[k], g = rs.filter(r => r.gone_since && !r.censored);
+    return { label: k + " Zi.", v: median(rs.map(r => r.eur_sqm)) || 0, title: `${k} Zimmer · ${rs.length} Inserate`,
+      rows: [[fmt(median(rs.map(r => r.eur_sqm)), nf2, " €/m²"), "Median kalt", css("--s1")],
+        [eur(median(rs.map(r => r.cold_rent))), "Median Kaltmiete"], [fmt(median(rs.map(r => r.sqm)), nf0, " m²"), "Median Fläche"],
+        [fmt(median(g.map(r => r.days)), nf0, " Tage"), "bis weg (Median)"]] };
+  }), { yFmt: v => nf0.format(v) + " €" });
+
+  // Stadtteile
+  const areas = {}; for (const r of sel) (areas[r.stadtteil] ||= []).push(r);
+  const arows = Object.entries(areas).filter(([, rs]) => rs.length >= 3).map(([st, rs]) => {
+    const g = rs.filter(r => r.gone_since && !r.censored), k = rs.filter(r => r.private != null);
+    return { label: st, n: rs.length, v: median(rs.map(r => r.eur_sqm)) || 0, rows: [
+      [fmt(median(rs.map(r => r.eur_sqm)), nf2, " €/m²"), "Median kalt", css("--s1")],
+      [fmt(rs.length), `Inserate (${rs.filter(r => !r.gone_since).length} aktiv)`],
+      [eur(median(rs.map(r => r.warm_rent))), "Median warm"],
+      [fmt(median(g.map(r => r.days)), nf0, " Tage"), "bis weg (Median)"],
+      [k.length ? fmt(100 * k.filter(r => r.private === 1).length / k.length, nf0, " %") : "–", "privat"]] };
+  }).sort((a, b) => b.v - a.v);
+  const shown = F.allAreas ? arows : arows.slice().sort((a, b) => b.n - a.n).slice(0, 20).sort((a, b) => b.v - a.v);
+  const tog = $("#areasToggle");
+  tog.classList.toggle("hidden", arows.length <= 20);
+  tog.textContent = F.allAreas ? "nur Top 20 zeigen" : `alle ${arows.length} Stadtteile zeigen`;
+  hbarChart($("#cAreas"), shown, { fmtV: v => nf2.format(v) + " €",
+    onClick: r => { F.areas = [r.label]; changed(); } });
+
+  // Privat vs Makler
+  const grp = [["Privat", sel.filter(r => r.private === 1), "--s2"], ["Makler / Firma", sel.filter(r => r.private === 0), "--s1"]];
+  const total = grp[0][1].length + grp[1][1].length;
+  const host = $("#cProvider"); host.replaceChildren();
+  if (!total) host.append(el("div", { class: "empty" }, "Keine Anbieter-Infos im Filter"));
+  else {
+    const W = host.clientWidth || 500, svg = s("svg", { viewBox: `0 0 ${W} 14`, height: 14, style: "display:block;width:100%" });
+    let x = 0; grp.forEach(([n, rs, c], i) => { const w = rs.length / total * W;
+      if (w > 0) svg.append(s("rect", { x: x + (i ? 1 : 0), y: 0, width: Math.max(0, w - 1), height: 14, rx: 4, fill: css(c) })); x += w; });
+    host.append(el("div", { class: "legend" }, grp.map(([n, rs, c]) =>
+      el("span", {}, el("i", { style: `background:${css(c)}` }), `${n} ${fmt(100 * rs.length / total)} %`))), svg);
+    const t = el("table", { class: "list", style: "margin-top:12px" },
+      el("tr", {}, el("th", {}, ""), ...grp.map(([n]) => el("th", { class: "num" }, n))),
+      ...[["Inserate", rs => fmt(rs.length)],
+        ["Median €/m² kalt", rs => fmt(median(rs.map(r => r.eur_sqm)), nf2, " €")],
+        ["Median Kaltmiete", rs => eur(median(rs.map(r => r.cold_rent)))],
+        ["Median Fläche", rs => fmt(median(rs.map(r => r.sqm)), nf0, " m²")],
+        ["Median Tage bis weg", rs => fmt(median(rs.filter(r => r.gone_since && !r.censored).map(r => r.days)))],
+        ["Mit Preissenkung", rs => fmt(rs.filter(r => r.drop).length)],
+        ["Zuerst nur für Plus", rs => { const k = rs.filter(r => r.paywall != null); return k.length ? fmt(100 * k.filter(r => r.paywall === 1).length / k.length, nf0, " %") : "–"; }]]
+        .map(([k, f]) => el("tr", {}, el("td", {}, k), ...grp.map(([, rs]) => el("td", { class: "num" }, f(rs))))));
+    host.append(t);
+  }
+
+  // Anbieter
+  const rc = {}; for (const r of sel) if (r.realtor) rc[r.realtor] = (rc[r.realtor] || 0) + 1;
+  hbarChart($("#cRealtors"), Object.entries(rc).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([l, v]) => ({ label: l, v })),
+    { labelW: 210, onClick: r => { F.q = r.label; changed(); } });
+}
+
+// ------------------------------------------------------------------ Liste
+const COLS = [
+  ["star", "★", r => r.star], ["first_seen", "Erschienen", r => r.first_seen], ["days", "Tage", r => r.days, 1],
+  ["stadtteil", "Stadtteil", r => r.stadtteil], ["rooms", "Zi.", r => r.rooms, 1], ["sqm", "m²", r => r.sqm, 1],
+  ["cold_rent", "Kalt", r => r.cold_rent, 1], ["warm_rent", "Warm", r => r.warm_rent, 1], ["eur_sqm", "€/m²", r => r.eur_sqm, 1],
+  ["move", "Einzug", r => r.move ? r.move.getTime() : null], ["feat", "Ausstattung", r => r.feat.length],
+  ["provider", "Anbieter", r => r.private === 1 ? "privat" : r.realtor || ""], ["my_status", "Mein Status", r => r.my_status || ""],
+  ["title", "Titel", r => r.title || ""]];
+
+function rowCells(r) {
+  const star = el("button", { class: "star" + (r.star ? " on" : ""), title: "Merken" }, r.star ? "★" : "☆");
+  star.onclick = e => { e.stopPropagation(); r.star = r.star ? 0 : 1; saveNote(r); render(); };
+  return [star, el("span", {}, newPill(r), dLong(r.first_seen)), r.days + (r.censored ? "+" : ""), r.stadtteil, fmt(r.rooms, nf1), fmt(r.sqm),
+    eur(r.cold_rent), eur(r.warm_rent), fmt(r.eur_sqm, nf2), moveCell(r),
+    el("span", {}, r.feat.map(f => el("span", { class: "pill feat" }, FEAT_SHORT[f] || f))),
+    r.private === 1 ? el("span", { class: "pill priv" }, "privat") : (r.realtor || (r.private === 0 ? "Makler" : "–")),
+    r.my_status ? el("span", { class: "pill" }, r.my_status) : "",
+    el("span", {}, r.title || "", r.gone_since ? el("span", { class: "pill", style: "margin-left:6px" }, "weg seit " + dLong(r.gone_since)) : null, r.drop ? el("span", { class: "pill drop", style: "margin-left:6px" }, "↓ Preis") : null,
+      r.high_demand === 1 ? el("span", { class: "pill", style: "margin-left:6px" }, "gefragt") : null)];
+}
+
+// "NEU" = Details wurden noch nie geoeffnet (Status liegt auf dem Server, gilt fuer alle Geraete)
+function newPill(r) { return r.seen ? null : el("span", { class: "pill new", title: "Details noch nicht angesehen" }, "NEU"); }
+function markSeen(r) {
+  if (r.seen) return;
+  r.seen = 1;
+  fetch("/api/seen/" + r.id, { method: "POST" }).catch(() => {});
+  render();
+}
+
+const MOBILE = () => matchMedia("(max-width: 760px)").matches;
+function mobileCard(r) {
+  const star = el("button", { class: "star" + (r.star ? " on" : ""), title: "Merken" }, r.star ? "★" : "☆");
+  star.onclick = e => { e.stopPropagation(); r.star = r.star ? 0 : 1; saveNote(r); render(); };
+  const pill = (cls, t) => el("span", { class: "pill " + cls }, t);
+  return el("div", { class: "mcard" },
+    el("div", { class: "t" }, newPill(r), r.title || "Inserat"), star,
+    el("div", { class: "m" }, `${r.stadtteil || "–"} · ${fmt(r.rooms, nf1)} Zi. · ${fmt(r.sqm)} m² · ${r.gone_since ? "weg seit " + dLong(r.gone_since) : (r.days === 0 ? "heute neu" : "seit " + r.days + (r.days === 1 ? " Tag" : " Tagen"))}`),
+    el("div", { class: "p" }, el("b", {}, eur(r.warm_rent)), " warm · ", eur(r.cold_rent), " kalt · ", fmt(r.eur_sqm, nf2), " €/m²"),
+    el("div", { class: "pills" },
+      r.available_from ? moveCell(r) : null,
+      r.private === 1 ? pill("priv", "privat") : null,
+      r.drop ? pill("drop", "↓ Preis") : null,
+      r.high_demand === 1 ? pill("", "gefragt") : null,
+      r.my_status ? pill("", r.my_status) : null,
+      ...r.feat.map(f => pill("feat", FEAT_SHORT[f] || f))));
+}
+
+function renderTable(table, rows, info, limit, emptyMsg = "Keine Inserate für diese Filter") {
+  const [key, dir] = F.sort, col = COLS.find(c => c[0] === key) || COLS[1];
+  rows.sort((a, b) => { const x = col[2](a), y = col[2](b);
+    if (x == null || x === "") return 1; if (y == null || y === "") return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  if (MOBILE()) {
+    table.replaceChildren();
+    for (const r of rows.slice(0, limit)) {
+      const tr = el("tr", { class: "r" + (r.gone_since ? " gone" : "") }, el("td", {}, mobileCard(r)));
+      tr.onclick = () => openDrawer(r); table.append(tr);
+    }
+    const sel = el("select", { class: "msort" }, [["first_seen", -1, "Neueste zuerst"], ["warm_rent", 1, "Warmmiete ↑"], ["cold_rent", 1, "Kaltmiete ↑"],
+      ["eur_sqm", 1, "€/m² ↑"], ["sqm", -1, "Fläche ↓"], ["move", -1, "Einzug spät zuerst"], ["days", -1, "Am längsten online"]]
+      .map(([k, d, l]) => { const o = el("option", { value: k + "|" + d }, l); if (k === key && d === dir) o.selected = true; return o; }));
+    sel.onchange = () => { const [k, d] = sel.value.split("|"); F.sort = [k, +d]; changed(); };
+    sel.onclick = e => e.stopPropagation();
+    info.replaceChildren(`${fmt(rows.length)} Inserate`, sel);
+    if (rows.length > limit) { const more = el("button", { class: "btn", style: "margin:10px auto;display:block" }, "mehr anzeigen");
+      more.onclick = () => { F.limit += 300; render(); }; table.append(el("tr", {}, el("td", {}, more))); }
+    if (!rows.length) table.append(el("tr", {}, el("td", { class: "empty" }, emptyMsg)));
+    return;
+  }
+  table.replaceChildren(el("tr", {}, COLS.map(([k, l, , n]) => {
+    const th = el("th", { class: n ? "num" : "" }, l + (k === key ? (dir > 0 ? " ▲" : " ▼") : ""));
+    th.onclick = () => { F.sort = [k, k === key ? -dir : (n ? -1 : 1)]; changed(); }; return th; })));
+  for (const r of rows.slice(0, limit)) {
+    const tr = el("tr", { class: "r" + (r.gone_since ? " gone" : "") + (r.seen ? "" : " unseen") },
+      rowCells(r).map((c, i) => el("td", { class: COLS[i][3] ? "num" : "" }, c)));
+    tr.onclick = () => openDrawer(r);
+    table.append(tr);
+  }
+  const unseen = rows.filter(r => !r.seen).length;
+  info.replaceChildren(`${fmt(rows.length)} Inserate`, unseen ? el("span", { class: "pill new", style: "margin-left:8px" }, `${fmt(unseen)} neu`) : null,
+    el("span", { class: "mvlegend" }, "Einzug:", el("span", { class: "mv yellow" }, "ab Mitte Feb."), el("span", { class: "mv green" }, "ab Mitte März")));
+  if (rows.length > limit) { const more = el("button", { class: "btn", style: "margin-left:10px" }, "mehr anzeigen");
+    more.onclick = () => { F.limit += 300; render(); }; info.append(more); }
+  if (!rows.length) table.append(el("tr", {}, el("td", { colspan: COLS.length, class: "empty" }, emptyMsg)));
+}
+
+// ------------------------------------------------------------------ Karte
+let map = null, layer = null;
+function renderMap() {
+  if (typeof L === "undefined") { $("#map").replaceChildren(el("div", { class: "empty" }, "Kartenbibliothek nicht geladen (offline?)")); return; }
+  if (!map) {
+    map = L.map("map", { zoomSnap: 0.5 }).setView([51.2277, 6.7735], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  setTimeout(() => map.invalidateSize(), 0);
+  const rows = ALL.filter(r => baseFilter(r) && inPeriod(r) && statusOk(r) && r.lat && r.lon);
+  const ramp = css("--seq").split(",").map(x => x.trim());
+  const vals = rows.map(r => r.eur_sqm).filter(Boolean).sort((a, b) => a - b);
+  const lo = vals[Math.floor(vals.length * .05)] || 10, hi = vals[Math.floor(vals.length * .95)] || 20;
+  const col = v => v == null ? css("--muted") : ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor((v - lo) / (hi - lo || 1) * ramp.length)))];
+  $("#mapRamp").replaceChildren(...ramp.map(c => el("span", { style: `background:${c}` })));
+  $("#mapLo").textContent = nf0.format(lo) + " €"; $("#mapHi").textContent = nf0.format(hi) + " €";
+  $("#mapInfo").textContent = `· ${fmt(rows.length)} Inserate mit Koordinaten`;
+  layer.clearLayers();
+  // Gebiete immer einzeichnen; das aktive kraeftiger
+  let fitTo = null;
+  for (const [name, z] of Object.entries(DATA.gebiete)) {
+    if (!z.polygon) continue;
+    const on = name === F.zone || (!F.zone && name === Object.keys(DATA.gebiete)[0]);
+    const poly = L.polygon(z.polygon, { color: css("--critical"), weight: on ? 3 : 2, opacity: on ? 0.9 : 0.5,
+      fill: false, interactive: false });
+    poly.bindTooltip(name, { sticky: true }); layer.addLayer(poly);
+    if (on) fitTo = poly;
+  }
+  if (fitTo && map._zone !== F.zone) setTimeout(() => { map.invalidateSize(); map.fitBounds(fitTo.getBounds(), { padding: [20, 20], animate: false }); }, 50);
+  map._zone = F.zone;
+  for (const r of rows) {
+    const mk = L.circleMarker([r.lat, r.lon], { radius: r.star ? 8 : 6, color: css("--surface"), weight: 2,
+      fillColor: col(r.eur_sqm), fillOpacity: r.gone_since ? .45 : .95 });
+    const pop = el("div", {}, el("b", {}, r.title || ""), el("br"),
+      `${r.stadtteil} · ${fmt(r.rooms, nf1)} Zi. · ${fmt(r.sqm)} m²`, el("br"),
+      `${eur(r.cold_rent)} kalt · ${fmt(r.eur_sqm, nf2)} €/m²`, el("br"),
+      `${r.gone_since ? "weg seit " + dLong(r.gone_since) : "online seit " + r.days + " Tagen"}`, el("br"));
+    pop.append(el("span", { class: "hint" }, "Klicken für Details"));
+    mk.bindTooltip(pop, { direction: "top", offset: [0, -6] });
+    mk.on("click", () => openDrawer(r)); layer.addLayer(mk);
+  }
+}
+
+// ------------------------------------------------------------------ Detail
+const STATI = ["", "interessant", "angefragt", "Besichtigung", "beworben", "zugesagt", "abgesagt", "uninteressant"];
+async function openDrawer(r) {
+  const body = $("#drawerBody"); body.replaceChildren(el("div", { class: "hint" }, "lädt …"));
+  $("#drawer").classList.add("open");
+  markSeen(r);
+  let d = {}; try { d = await (await fetch("/api/listing/" + r.id)).json(); } catch (e) {}
+  const status = el("select", {}, STATI.map(x => { const o = el("option", { value: x }, x || "– kein –"); if (x === (r.my_status || "")) o.selected = true; return o; }));
+  const note = el("textarea", { placeholder: "Notizen: Eindruck, Kontakt, Besichtigungstermin …" }); note.value = r.note || "";
+  const star = el("button", { class: "btn" }, r.star ? "★ gemerkt" : "☆ merken");
+  const saved = el("span", { class: "hint" });
+  const persist = () => { r.my_status = status.value || null; r.note = note.value || null; saveNote(r);
+    saved.textContent = "gespeichert"; setTimeout(() => saved.textContent = "", 1500); render(); };
+  status.onchange = persist; note.onchange = persist;
+  star.onclick = () => { r.star = r.star ? 0 : 1; star.textContent = r.star ? "★ gemerkt" : "☆ merken"; persist(); };
+  const kv = [["Adresse", r.address], ["Stadtteil", `${r.stadtteil}${r.bezirk ? " (" + r.bezirk + ")" : ""}`],
+    ["Kaltmiete", eur(r.cold_rent) + (r.drop ? ` (vorher ${eur(r.first_price)})` : "")], ["Warmmiete", eur(r.warm_rent)],
+    ["Nebenkosten", eur(d.service_charge)], ["Heizkosten", eur(d.heating_costs)], ["Kaution", eur(r.deposit)],
+    ["€/m² kalt", fmt(r.eur_sqm, nf2, " €")], ["Zimmer / Fläche", `${fmt(r.rooms, nf1)} Zi. · ${fmt(r.sqm)} m²`],
+    ["Ausstattung", r.feat.join(", ")], ["Plus-exklusiv", r.paywall === 1 ? "ja – erst nur für Plus-Mitglieder sichtbar" : null],
+    ["Hohe Nachfrage", r.high_demand === 1 ? "ja (laut ImmoScout)" : null],
+    ["Etage", d.floor], ["Baujahr", d.year_built], ["Zustand", d.condition], ["Heizung", d.heating],
+    ["Energieklasse", d.energy_class], ["Bezugsfrei ab", r.available_from ? moveCell(r) : null],
+    ["Anbieter", r.private === 1 ? "privat" : (r.realtor || (r.private === 0 ? "Makler/Firma" : "unbekannt"))],
+    ["Provision", d.commission], ["Erstmals gesehen", dLong(r.first_seen) + (r.censored ? " (schon beim ersten Scan da)" : "")],
+    ["Zuletzt gesehen", dLong(r.last_seen)], ["Status", r.gone_since ? `vom Markt seit ${dLong(r.gone_since)} – nach ${r.days} Tagen` : `online seit ${r.days} Tagen`]];
+  const hist = el("div", { class: "chart" });
+  body.replaceChildren(el("h2", {}, r.title || "Inserat"),
+    el("div", {}, el("a", { href: `https://www.immobilienscout24.de/expose/${r.id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗")),
+    el("dl", { class: "kv" }, kv.filter(([, v]) => v != null && v !== "" && v !== "–").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v instanceof Node ? v : String(v))])),
+    el("div", { id: "dmap" }),
+    el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Kaltmiete im Verlauf"), hist,
+    el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Mein Tracking"),
+    el("div", { style: "display:flex;gap:8px;align-items:center;margin-bottom:8px" }, star, status, saved), note);
+  lineChart(hist, (d.history || []).map(x => ({ x: x.day, y: x.cold_rent })), { h: 140, yFmt: v => nf0.format(v) + " €", label: "kalt", min0: false });
+  drawerMap(r);
+}
+let dmap = null;
+function drawerMap(r) {
+  if (dmap) { dmap.remove(); dmap = null; }
+  const box = $("#dmap"); if (!box) return;
+  if (typeof L === "undefined") { box.replaceChildren(el("div", { class: "empty" }, "Karte nicht verfügbar (offline?)")); return; }
+  // ohne genaue Adresse: Stadtteil-Gebiet aus den Lagen aller anderen Inserate dort schaetzen
+  let area = null;
+  if (!r.lat || !r.lon) {
+    const pts = ALL.filter(x => x.lat && x.lon && x.stadtteil === r.stadtteil && r.stadtteil && r.stadtteil !== "Unbekannt");
+    if (pts.length < 3) { box.style.height = "auto"; box.replaceChildren(el("div", { class: "empty", style: "padding:14px" }, "Keine genaue Adresse im Inserat – Lage: " + (r.stadtteil || "unbekannt"))); return; }
+    const med = a => { const v = a.slice().sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
+    const c = [med(pts.map(x => x.lat)), med(pts.map(x => x.lon))];
+    const dist = pts.map(x => L.latLng(c).distanceTo([x.lat, x.lon])).sort((x, y) => x - y);
+    area = { c, rad: Math.max(350, dist[Math.floor(dist.length * .8)]) };
+  }
+  dmap = L.map(box, { zoomSnap: 0.5, scrollWheelZoom: false }).setView(area ? area.c : [r.lat, r.lon], 14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(dmap);
+  let bounds = null;
+  const here = area ? area.c : [r.lat, r.lon];
+  for (const [name, z] of Object.entries(DATA.gebiete)) if (z.polygon) {
+    L.polygon(z.polygon, { color: css("--critical"), weight: 2, opacity: .7, fill: false, interactive: false }).addTo(dmap);
+    if (!pip(here[0], here[1], z.polygon)) bounds = L.latLngBounds(z.polygon).extend(here);
+  }
+  if (area) {
+    const circ = L.circle(area.c, { radius: area.rad, color: css("--accent"), weight: 2, dashArray: "6 5", fillColor: css("--accent"), fillOpacity: .15 }).addTo(dmap);
+    circ.bindTooltip(`${r.stadtteil} – ungefähre Lage (keine genaue Adresse im Inserat)`, { permanent: true, direction: "top", className: "" });
+    bounds = bounds ? bounds.extend(circ.getBounds()) : circ.getBounds();
+    setTimeout(() => dmap && (dmap.invalidateSize(), dmap.fitBounds(bounds, { padding: [25, 25], animate: false })), 230);
+    return;
+  }
+  // ausserhalb des Radius: so zoomen, dass Wohnung und Radius zu sehen sind
+  if (bounds) setTimeout(() => dmap && (dmap.invalidateSize(), dmap.fitBounds(bounds, { padding: [15, 15], animate: false })), 230);
+  L.circleMarker([r.lat, r.lon], { radius: 9, color: css("--surface"), weight: 3, fillColor: css("--accent"), fillOpacity: 1 }).addTo(dmap);
+  setTimeout(() => dmap && dmap.invalidateSize(), 220);
+}
+$("#areasToggle").onclick = () => { F.allAreas = !F.allAreas; changed(); };
+$("#drawerClose").onclick = () => $("#drawer").classList.remove("open");
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#drawer").classList.remove("open"); });
+
+function saveNote(r) {
+  fetch("/api/note/" + r.id, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ star: r.star, status: r.my_status, note: r.note }) });
+}
+
+// ------------------------------------------------------------------ Render & Laden
+function render() {
+  if (!DATA) return;
+  if (F.tab === "overview") renderOverview();
+  if (F.tab === "list") renderTable($("#listTable"), ALL.filter(r => baseFilter(r) && inPeriod(r) && statusOk(r)), $("#listInfo"), F.limit);
+  if (F.tab === "watch") {
+    const w = ALL.filter(r => r.star || r.my_status);
+    renderTable($("#watchTable"), w.filter(r => !r.gone_since), $("#watchInfo"), 1e6, "Noch nichts gemerkt – in „Inserate“ auf ☆ klicken oder einen Status setzen");
+    const gone = F.goneScope === "watch" ? w.filter(r => r.gone_since) : ALL.filter(r => r.gone_since && (r.star || r.my_status || (baseFilter(r) && inPeriod(r))));
+    renderTable($("#watchGoneTable"), gone, $("#watchGoneInfo"), F.limit,
+      F.goneScope === "watch" ? "Keine gemerkte Wohnung ist bisher verschwunden" : "Noch keine Inserate vom Markt verschwunden (passend zu deinen Filtern)");
+  }
+  if (F.tab === "map") renderMap();
+}
+
+async function load() {
+  DATA = await (await fetch("/api/listings")).json();
+  DATA.profiles = DATA.profiles || []; DATA.gebiete = DATA.gebiete || {}; DATA.runs = DATA.runs || [];
+  TODAY = toD(DATA.today);
+  ALL = DATA.listings.map(prep);
+  $("#demo").classList.toggle("hidden", !DATA.demo);
+  const last = DATA.runs[DATA.runs.length - 1];
+  $("#meta").textContent = last ? `Letzter Scan: ${dLong(last.day)} ${last.finished ? last.finished.slice(11, 16) : ""} · ${fmt(ALL.filter(r => !r.gone_since).length)} aktiv${last.complete ? "" : " · unvollständig"} · seit ${dLong(DATA.first_run)}`
+    : "Noch kein Scan – klicke „Jetzt scannen“";
+  $("#scanBtn").disabled = DATA.scan_running || DATA.demo;
+  const sc = DATA.scan || {};
+  $("#scanBtn").textContent = DATA.scan_running
+    ? (sc.total ? `Scan: ${sc.phase} ${sc.done}/${sc.total}` : "Scan läuft …") : "Jetzt scannen";
+  if (!DATA.scan_running && sc.phase === "Fehler") $("#meta").textContent += " · letzter Scan fehlgeschlagen (siehe tracker.log)";
+  if (sc.stale) $("#meta").textContent += " · letzter Scan wurde abgebrochen";
+  if (FIRST_VISIT && !load.done) { const p = DATA.profiles.find(x => x.standard); if (p) { applyProfile(p); save(); } }
+  load.done = true;
+  buildAreaPanel(); syncControls(); render();
+  const o = location.hash.match(/open=(\w+)/), hit = o && ALL.find(r => r.id === o[1]);
+  if (hit) openDrawer(hit);
+  if (DATA.scan_running) setTimeout(load, 10000);
+}
+$("#scanBtn").onclick = async () => {
+  await fetch("/api/scan", { method: "POST" });
+  $("#scanBtn").disabled = true; $("#scanBtn").textContent = "Scan läuft …"; setTimeout(load, 5000);
+};
+$("#themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  localStorage.setItem("wt-theme", document.documentElement.dataset.theme); render();
+};
+{ const h = location.hash.match(/tab=(\w+)/); if (h) F.tab = h[1]; }
+if (localStorage.getItem("wt-theme")) document.documentElement.dataset.theme = localStorage.getItem("wt-theme");
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+$("#filterToggle").onclick = () => $(".filters").classList.toggle("mopen");
+function filterCount() {
+  let n = 0; for (const k of ["zone", "roomsMin", "roomsMax", "sqmMin", "sqmMax", "coldMax", "warmMax", "q"]) if (F[k]) n++;
+  n += F.areas.length ? 1 : 0; n += F.feats.length ? 1 : 0; n += F.provider !== "all" ? 1 : 0; n += F.move !== "all" ? 1 : 0;
+  n += F.period !== "all" ? 1 : 0; n += F.status !== "active" ? 1 : 0;
+  return n;
+}
+load();
+</script>
+</body>
+</html>

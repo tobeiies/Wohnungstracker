@@ -1,0 +1,27 @@
+{
+  "geocodes": "/de/nordrhein-westfalen/duesseldorf",
+  "realestatetype": "apartmentrent",
+
+  "_kommentar_filter": "Filter fuer den SCAN. Bewusst weit lassen (ganz Duesseldorf) - dann hast du Vergleichswerte. Deine eigentlichen Suchkriterien legst du als Suchprofil in der Oberflaeche fest.",
+  "price_max": null,
+  "rooms_min": null,
+  "sqm_min": null,
+
+  "_kommentar_gebiete": "Gebiete fuer die Schnellauswahl. polygon = [Breitengrad, Laengengrad]-Punkte. stadtteile = Ersatz fuer Inserate ohne Koordinaten.",
+  "gebiete": {
+    "Unser Radius": {
+      "polygon": [[51.25055, 6.75133], [51.25423, 6.75498], [51.25882, 6.7652], [51.2614, 6.77541], [51.2625, 6.79],
+                  [51.25974, 6.79292], [51.25561, 6.79438], [51.25561, 6.80314], [51.25423, 6.81043], [51.24872, 6.81116],
+                  [51.2432, 6.8097], [51.23677, 6.81481], [51.23034, 6.81773], [51.22482, 6.81481], [51.22023, 6.80897],
+                  [51.21563, 6.80752], [51.21333, 6.80168], [51.21196, 6.79146], [51.20828, 6.78854], [51.20093, 6.78781],
+                  [51.19679, 6.78271], [51.19633, 6.77249], [51.19909, 6.76082], [51.2046, 6.75498], [51.21012, 6.75352],
+                  [51.21563, 6.75644], [51.22206, 6.75863], [51.2239, 6.76374], [51.23034, 6.7652], [51.23677, 6.76447],
+                  [51.24412, 6.76228], [51.24872, 6.75498]],
+      "stadtteile": ["Golzheim", "Derendorf", "Pempelfort", "Stadtmitte", "Altstadt", "Carlstadt", "Düsseltal",
+                     "Flingern-Nord", "Friedrichstadt", "Unterbilk", "Bilk"]
+    }
+  },
+
+  "fetch_details": true,
+  "pause_seconds": 1.5
+}

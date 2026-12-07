@@ -1,0 +1,15 @@
+# Oberflaeche dauerhaft auf dem Raspberry Pi laufen lassen
+# Installation: siehe pi/ANLEITUNG.txt
+[Unit]
+Description=Wohnungstracker Duesseldorf (Oberflaeche)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/wohnungstracker
+ExecStart=/usr/bin/python3 tracker.py serve --no-browser --host 0.0.0.0 --port 8765
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

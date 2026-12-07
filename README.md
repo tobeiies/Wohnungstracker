@@ -1,0 +1,26 @@
+# Wohnungstracker Düsseldorf
+
+Scannt regelmäßig den Mietwohnungsmarkt in Düsseldorf, speichert alle Inserate in SQLite
+und zeigt sie in einer Web-Oberfläche (Liste, Karte, Merkliste, Statistiken).
+
+- `tracker.py` – Scanner + Kommandos (`daily`, `serve`, …)
+- `server.py` – Web-Oberfläche/API (nur Python-Standardbibliothek)
+- `ui/index.html` – Oberfläche
+- `config.json` – Scan-Einstellungen und Gebiete, `suchprofile.json` – gespeicherte Suchprofile
+- `pi/` – Einrichtungsskripte für den Raspberry Pi
+
+Nicht im Repo (siehe `.gitignore`): die Datenbank `wohnungen.db`, Logs und Berichte.
+Geheimnisse liegen nur auf dem Pi: dynv6-Token in `~/.dynv6`, Login-Hash in `/etc/caddy/Caddyfile`.
+
+## Neu aufsetzen (z. B. neue SD-Karte)
+
+```sh
+git clone git@github.com:tobeiies/Wohnungstracker.git ~/wohnungstracker
+cd ~/wohnungstracker
+sh pi/setup.sh      # Dienst, Scan-Zeitplan, Zeitzone, Neustart-Regeln, WLAN-Energiesparen aus
+sh pi/caddy.sh      # HTTPS + Passwort (Caddy)
+sh pi/dyndns.sh     # dynv6-Name + IPv6-Update alle 5 Minuten
+# Datenbank-Backup zurückspielen: wohnungen.db in den Ordner kopieren
+```
+
+In der FRITZ!Box: Portfreigaben 80/443 (IPv4 + IPv6) auf den Pi, DNS-Rebind-Ausnahme für den dynv6-Namen.
