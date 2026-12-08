@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wohnungsmarkt Düsseldorf</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<title>Wohnungsmarkt Düsseldorf</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root {
   color-scheme: light;
@@ -33,6 +32,27 @@
   --s1: #3987e5; --s2: #d95926; --accent: #3987e5; --accent-wash: rgba(57,135,229,0.16);
   --good: #0ca30c; --critical: #e66767; --star: #eda100;
 }
+/* Pinkes Theme (setzt server.py bei Zugriffen aus Brasilien): Akzente immer pink, im hellen Modus auch rosa Flaechen */
+:root.pink {
+  --s1: #d6338a; --s2: #7b4fd6; --accent: #d6338a; --accent-wash: rgba(214,51,138,0.12);
+  --seq: #fbd3e7,#f6a8cf,#ee7cb6,#e3519c,#c43581,#9a2464,#6e1747;
+}
+:root.pink:not([data-theme="dark"]) {
+  --page: #fdf3f8; --surface: #fffafc; --surface-2: #fbe9f2;
+  --grid: #f3dbe7; --axis: #e6c0d3; --border: rgba(150,20,90,0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root.pink:not([data-theme="light"]) {
+    --page: #140a10; --surface: #20121a; --surface-2: #2a1722;
+    --grid: #3a2230; --axis: #4a2c3d; --border: rgba(255,160,210,0.14);
+  }
+}
+:root.pink[data-theme="dark"] {
+  --page: #140a10; --surface: #20121a; --surface-2: #2a1722;
+  --grid: #3a2230; --axis: #4a2c3d; --border: rgba(255,160,210,0.14);
+}
+@media (prefers-color-scheme: dark) { :root.pink:not([data-theme="light"]) { --s1: #ef6bb0; --accent: #ef6bb0; --accent-wash: rgba(239,107,176,0.18); } }
+:root.pink[data-theme="dark"] { --s1: #ef6bb0; --accent: #ef6bb0; --accent-wash: rgba(239,107,176,0.18); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }

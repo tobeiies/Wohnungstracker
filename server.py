@@ -1,5 +1,7 @@
 """Lokale Web-Oberflaeche fuer den Wohnungstracker (nur Python-Standardbibliothek)."""
+import bisect
 import datetime as dt
+import ipaddress
 import json
 import re
 import threading
@@ -13,6 +15,53 @@ import tracker
 BASE = Path(__file__).resolve().parent
 UI = BASE / "ui" / "index.html"
 PROFILES = BASE / "suchprofile.json"
+
+
+GEO_BR = BASE / "geo_br.csv"   # brasilianische IP-Bereiche, erzeugt von pi/geoip-update.sh
+
+
+class CountryRanges:
+    """IP-Bereiche eines Landes aus einer DB-IP-CSV (start,ende,land); Neu-Einlesen bei Dateiaenderung."""
+
+    def __init__(self, path):
+        self.path, self.mtime, self.ranges = path, None, {4: ([], []), 6: ([], [])}
+
+    def _load(self):
+        try:
+            mtime = self.path.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self.mtime:
+            return
+        rows = {4: [], 6: []}
+        for line in self.path.read_text(encoding="ascii", errors="ignore").splitlines():
+            parts = line.split(",")
+            if len(parts) < 2:
+                continue
+            try:
+                a, b = ipaddress.ip_address(parts[0]), ipaddress.ip_address(parts[1])
+            except ValueError:
+                continue
+            rows[a.version].append((int(a), int(b)))
+        for v in rows:
+            rows[v].sort()
+        self.ranges = {v: ([s for s, _ in r], [e for _, e in r]) for v, r in rows.items()}
+        self.mtime = mtime
+
+    def contains(self, ip):
+        self._load()
+        try:
+            addr = ipaddress.ip_address(ip.strip().strip("[]"))
+        except ValueError:
+            return False
+        if addr.version == 6 and addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+        starts, ends = self.ranges[addr.version]
+        i = bisect.bisect_right(starts, int(addr)) - 1
+        return i >= 0 and int(addr) <= ends[i]
+
+
+BRAZIL = CountryRanges(GEO_BR)
 
 
 def load_profiles():
@@ -176,9 +225,21 @@ def make_handler(app):
             self.end_headers()
             self.wfile.write(data)
 
+        def client_ip(self):
+            ip = self.client_address[0]
+            # hinter Caddy kommt alles von localhost; die echte Adresse steht dann in X-Forwarded-For
+            if ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+                fwd = self.headers.get("X-Forwarded-For")
+                if fwd:
+                    ip = fwd.split(",")[-1].strip()
+            return ip
+
         def do_GET(self):
             if self.path in ("/", "/index.html"):
-                return self.send(200, UI.read_bytes(), "text/html; charset=utf-8")
+                page = UI.read_bytes()
+                if BRAZIL.contains(self.client_ip()):  # Zugriff aus Brasilien -> pinkes Theme
+                    page = page.replace(b'<html lang="de">', b'<html lang="de" class="pink">', 1)
+                return self.send(200, page, "text/html; charset=utf-8")
             if self.path == "/api/listings":
                 return self.send(200, app.listings())
             m = re.fullmatch(r"/api/listing/(\w+)", self.path)
