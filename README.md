@@ -37,7 +37,8 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 - Filterkombinationen als **Suchprofile** speichern und mit einem Klick wieder aufrufen
 
 **Sonstiges**
-- Detailansicht mit allen Eckdaten, Preisverlauf und Mini-Karte
+- Detailansicht mit allen Eckdaten, Preisverlauf, Mini-Karte sowie **Fotos und Beschreibung live von ImmoScout24**
+- **ImmoScout-Link ins Suchfeld einfügen** (oder eine Exposé-Nummer) → das Exposé öffnet sich direkt im Tracker – auch wenn die Wohnung (noch) nicht im Tracker ist, z. B. außerhalb Düsseldorfs
 - Scan per Knopfdruck aus der Oberfläche starten
 - Hell-/Dunkelmodus, eigene Ansicht fürs Handy
 - 🇧🇷 Zugriffe aus Brasilien bekommen automatisch ein pinkes Theme (Länderzuordnung per IP, offline auf dem Pi)

@@ -187,6 +187,12 @@ table.list tr.unseen td { font-weight: 600; }
 .mv.yellow { background: rgba(240, 190, 0, .30); }
 .mv.green { background: rgba(12, 163, 12, .25); }
 .mvlegend { display: inline-flex; gap: 10px; align-items: center; margin-left: 14px; font-size: 12px; }
+.gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-top: 12px; }
+.gallery a { flex: 0 0 auto; scroll-snap-align: start; position: relative; }
+.gallery img { height: 190px; border-radius: 10px; border: 1px solid var(--border); display: block; background: var(--surface-2); }
+.gallery span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0,0,0,.55); color: #fff; padding: 1px 6px; border-radius: 6px; }
+.extext { white-space: pre-line; line-height: 1.5; color: var(--ink); }
+.exnote { background: var(--accent-wash); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
 #dmap { height: 230px; border-radius: 10px; border: 1px solid var(--border); margin-top: 12px; }
 .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .tbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; color: var(--ink-2); }
@@ -256,7 +262,7 @@ a { color: var(--accent); }
     <div class="seg" id="featSeg">
       <button data-v="Balkon/Terrasse">Balkon</button><button data-v="Einbauküche">EBK</button><button data-v="Aufzug">Aufzug</button><button data-v="Neubau">Neubau</button>
     </div></div>
-  <div class="f"><label>Suche</label><input type="search" id="q" placeholder="Straße, Titel, Makler …"></div>
+  <div class="f"><label>Suche</label><input type="search" id="q" placeholder="Straße, Titel, Makler … oder ImmoScout-Link" title="Text durchsucht die Inserate. Ein eingefügter ImmoScout24-Link (oder eine Exposé-Nummer) öffnet direkt das Exposé."></div>
   <div class="f"><label>&nbsp;</label><button class="btn" id="resetBtn">Zurücksetzen</button></div>
 </div>
 
@@ -575,7 +581,11 @@ function syncControls() {
 document.querySelectorAll(".seg[data-filter]").forEach(seg => seg.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; F[seg.dataset.filter] = b.dataset.v; changed(); }));
 for (const id of ["roomsMin", "roomsMax", "sqmMin", "sqmMax", "coldMax", "warmMax", "q"])
-  $("#" + id).addEventListener("input", e => { F[id] = e.target.value; F.limit = 200; debounce(changed); });
+  $("#" + id).addEventListener("input", e => {
+    // ImmoScout-Link oder Exposé-Nummer eingefügt -> Exposé öffnen statt filtern
+    const ex = id === "q" && exposeIdFrom(e.target.value);
+    if (ex) { e.target.value = ""; if (F.q) { F.q = ""; changed(); } openExpose(ex); return; }
+    F[id] = e.target.value; F.limit = 200; debounce(changed); });
 let dt_; const debounce = fn => { clearTimeout(dt_); dt_ = setTimeout(fn, 200); };
 $("#featSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   F.feats = F.feats.includes(b.dataset.v) ? F.feats.filter(x => x !== b.dataset.v) : [...F.feats, b.dataset.v]; changed(); });
@@ -897,11 +907,48 @@ function renderMap() {
 
 // ------------------------------------------------------------------ Detail
 const STATI = ["", "interessant", "angefragt", "Besichtigung", "beworben", "zugesagt", "abgesagt", "uninteressant"];
+
+// ImmoScout-Link / Exposé-Nummer erkennen, z.B. https://www.immobilienscout24.de/expose/173362188?referrer=…
+function exposeIdFrom(text) {
+  const m = String(text).match(/(?:immobilienscout24|is24)\.de\/\S*?expose\/(\d{5,12})/i) || String(text).match(/^\s*(\d{8,12})\s*$/);
+  return m ? m[1] : null;
+}
+async function liveExpose(id) {
+  try { const res = await fetch("/api/expose/" + id); return await res.json(); }
+  catch (e) { return { error: "Verbindung fehlgeschlagen" }; }
+}
+// Exposé öffnen: aus dem Tracker, sonst live von ImmoScout24
+async function openExpose(id) {
+  const r = ALL.find(x => x.id === id);
+  if (r) return openDrawer(r);
+  const body = $("#drawerBody"); body.replaceChildren(el("div", { class: "hint" }, "Exposé wird von ImmoScout24 geladen …"));
+  $("#drawer").classList.add("open");
+  const ex = await liveExpose(id);
+  if (ex.error) {
+    body.replaceChildren(el("h2", {}, "Exposé " + id),
+      el("p", {}, ex.error === "nicht gefunden" ? "Dieses Exposé gibt es bei ImmoScout24 nicht (mehr)." : "ImmoScout24 ist gerade nicht erreichbar – bitte später nochmal versuchen."),
+      el("a", { href: `https://www.immobilienscout24.de/expose/${id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗"));
+    return;
+  }
+  const x = prep(Object.assign(ex.listing, { first_seen: DATA.today, external: true, live: ex }));
+  openDrawer(x);
+}
+function renderLive(box, ex) {
+  if (!ex || ex.error) { box.replaceChildren(ex && ex.error === "nicht gefunden" ? el("div", { class: "hint" }, "Exposé ist bei ImmoScout24 nicht mehr online – Fotos und Beschreibung nicht verfügbar.") : ""); return; }
+  const kids = [];
+  if (ex.pictures.length) kids.push(el("div", { class: "gallery" }, ex.pictures.map(p =>
+    el("a", { href: p.full, target: "_blank", rel: "noopener", title: p.caption }, el("img", { src: p.src, alt: p.caption, loading: "lazy", referrerpolicy: "no-referrer" }), p.caption ? el("span", {}, p.caption) : null))));
+  for (const t of ex.texts) kids.push(el("h3", { style: "font-size:14px;margin:18px 0 6px" }, t.title || "Beschreibung"), el("div", { class: "extext" }, t.text));
+  box.replaceChildren(...kids);
+}
+
 async function openDrawer(r) {
   const body = $("#drawerBody"); body.replaceChildren(el("div", { class: "hint" }, "lädt …"));
   $("#drawer").classList.add("open");
-  markSeen(r);
-  let d = {}; try { d = await (await fetch("/api/listing/" + r.id)).json(); } catch (e) {}
+  if (!r.external) markSeen(r);
+  let d = {};
+  if (r.external) d = r.live.detail || {};
+  else try { d = await (await fetch("/api/listing/" + r.id)).json(); } catch (e) {}
   const status = el("select", {}, STATI.map(x => { const o = el("option", { value: x }, x || "– kein –"); if (x === (r.my_status || "")) o.selected = true; return o; }));
   const note = el("textarea", { placeholder: "Notizen: Eindruck, Kontakt, Besichtigungstermin …" }); note.value = r.note || "";
   const star = el("button", { class: "btn" }, r.star ? "★ gemerkt" : "☆ merken");
@@ -919,18 +966,25 @@ async function openDrawer(r) {
     ["Etage", d.floor], ["Baujahr", d.year_built], ["Zustand", d.condition], ["Heizung", d.heating],
     ["Energieklasse", d.energy_class], ["Bezugsfrei ab", r.available_from ? moveCell(r) : null],
     ["Anbieter", r.private === 1 ? "privat" : (r.realtor || (r.private === 0 ? "Makler/Firma" : "unbekannt"))],
-    ["Provision", d.commission], ["Erstmals gesehen", dLong(r.first_seen) + (r.censored ? " (schon beim ersten Scan da)" : "")],
-    ["Zuletzt gesehen", dLong(r.last_seen)], ["Status", r.gone_since ? `vom Markt seit ${dLong(r.gone_since)} – nach ${r.days} Tagen` : `online seit ${r.days} Tagen`]];
+    ["Provision", d.commission]].concat(r.external ? [] : [
+    ["Erstmals gesehen", dLong(r.first_seen) + (r.censored ? " (schon beim ersten Scan da)" : "")],
+    ["Zuletzt gesehen", dLong(r.last_seen)], ["Status", r.gone_since ? `vom Markt seit ${dLong(r.gone_since)} – nach ${r.days} Tagen` : `online seit ${r.days} Tagen`]]);
   const hist = el("div", { class: "chart" });
+  const live = el("div", {}, el("div", { class: "hint", style: "margin-top:12px" }, "Fotos und Beschreibung werden geladen …"));
   body.replaceChildren(el("h2", {}, r.title || "Inserat"),
     el("div", {}, el("a", { href: `https://www.immobilienscout24.de/expose/${r.id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗")),
+    r.external ? el("div", { class: "exnote" }, "Nicht im Tracker – live von ImmoScout24 geladen (z. B. außerhalb Düsseldorfs oder seit dem letzten Scan neu).") : null,
+    live,
     el("dl", { class: "kv" }, kv.filter(([, v]) => v != null && v !== "" && v !== "–").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v instanceof Node ? v : String(v))])),
     el("div", { id: "dmap" }),
-    el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Kaltmiete im Verlauf"), hist,
+    r.external ? null : el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Kaltmiete im Verlauf"), r.external ? null : hist,
     el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Mein Tracking"),
     el("div", { style: "display:flex;gap:8px;align-items:center;margin-bottom:8px" }, star, status, saved), note);
-  lineChart(hist, (d.history || []).map(x => ({ x: x.day, y: x.cold_rent })), { h: 140, yFmt: v => nf0.format(v) + " €", label: "kalt", min0: false });
+  if (!r.external) lineChart(hist, (d.history || []).map(x => ({ x: x.day, y: x.cold_rent })), { h: 140, yFmt: v => nf0.format(v) + " €", label: "kalt", min0: false });
   drawerMap(r);
+  // Fotos & Beschreibung live nachladen (Drawer koennte inzwischen ein anderes Inserat zeigen)
+  const ex = r.live || await liveExpose(r.id);
+  if (live.isConnected) renderLive(live, ex);
 }
 let dmap = null;
 function drawerMap(r) {
@@ -1009,8 +1063,8 @@ async function load() {
   if (FIRST_VISIT && !load.done) { const p = DATA.profiles.find(x => x.standard); if (p) { applyProfile(p); save(); } }
   load.done = true;
   buildAreaPanel(); syncControls(); render();
-  const o = location.hash.match(/open=(\w+)/), hit = o && ALL.find(r => r.id === o[1]);
-  if (hit) openDrawer(hit);
+  const o = !load.opened && location.hash.match(/open=(\d+)/);
+  if (o) { load.opened = true; openExpose(o[1]); }
   if (DATA.scan_running) setTimeout(load, 10000);
 }
 $("#scanBtn").onclick = async () => {

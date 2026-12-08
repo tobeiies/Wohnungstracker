@@ -123,6 +123,7 @@ class App:
         self.db_path = db_path
         self.lock = threading.Lock()
         self.scan_running = False
+        self.expose_cache = {}  # id -> (zeitpunkt, daten); spart wiederholte Abrufe bei ImmoScout
 
     def con(self):
         con = tracker.db(self.db_path)
@@ -177,6 +178,52 @@ class App:
             "SELECT day, cold_rent FROM sightings WHERE id=? ORDER BY day", (lid,))]
         con.close()
         return d
+
+    def live_expose(self, lid):
+        """Exposé live von ImmoScout24 laden: Fotos, Beschreibungstexte, Eckdaten.
+        Fuer Inserate, die nicht im Tracker sind, zusaetzlich ein Listen-Objekt wie bei /api/listings."""
+        hit = self.expose_cache.get(lid)
+        if hit and hit[0] > dt.datetime.now() - dt.timedelta(minutes=15):
+            return hit[1]
+        try:
+            data = tracker.expose(lid)
+        except Exception as e:  # noqa: BLE001
+            return {"error": "nicht gefunden" if getattr(e, "code", None) == 404 else "ImmoScout24 nicht erreichbar"}
+        p = tracker.parse_expose(data)
+        sec = {}
+        for s in data.get("sections") or []:
+            sec.setdefault(s.get("type"), []).append(s)
+        first = lambda t: (sec.get(t) or [{}])[0]  # noqa: E731
+        mp = first("MAP")
+        loc = mp.get("location") or {}
+        pictures = [{"src": m.get("previewImageUrl"), "full": m.get("fullImageUrl") or m.get("previewImageUrl"),
+                     "caption": m.get("caption") or ""}
+                    for m in first("MEDIA").get("media") or [] if m.get("type") == "PICTURE" and m.get("previewImageUrl")]
+        texts = [{"title": s.get("title") or "", "text": s.get("text")}
+                 for s in sec.get("TEXT_AREA", []) if s.get("text")]
+        address = ", ".join(x for x in (mp.get("addressLine1"), mp.get("addressLine2")) if x)
+        st, bz = locate(p.get("quarter"), mp.get("addressLine2"), address)
+        con = self.con()
+        in_tracker = con.execute("SELECT 1 FROM listings WHERE id=?", (lid,)).fetchone() is not None
+        n = con.execute("SELECT * FROM notes WHERE id=?", (lid,)).fetchone()
+        con.close()
+        priv = p.get("private")
+        listing = {
+            "id": lid, "title": first("TITLE").get("title"), "address": address, "zip": p.get("zip"),
+            "quarter": p.get("quarter"), "stadtteil": st or p.get("quarter"), "bezirk": bz,
+            "cold_rent": p.get("cold_rent"), "warm_rent": p.get("warm_rent"), "service_charge": p.get("service_charge"),
+            "deposit": p.get("deposit"), "sqm": p.get("sqm"), "rooms": p.get("rooms"),
+            "available_from": p.get("available_from"), "private": None if priv is None else int(bool(priv)),
+            "realtor": p.get("realtor"), "lat": loc.get("lat"), "lon": loc.get("lng"),
+            "features": p.get("features"), "high_demand": p.get("high_demand"),
+            "first_seen": None, "last_seen": None, "gone_since": None, "first_price": None,
+            "star": n["star"] if n else 0, "my_status": n["status"] if n else None, "note": n["note"] if n else None,
+            "seen": 1,
+        }
+        out = {"id": lid, "in_tracker": in_tracker, "pictures": pictures, "texts": texts,
+               "detail": p, "listing": listing}
+        self.expose_cache[lid] = (dt.datetime.now(), out)
+        return out
 
     def save_note(self, lid, body):
         con = self.con()
@@ -246,6 +293,10 @@ def make_handler(app):
             if m:
                 d = app.detail(m.group(1))
                 return self.send(200 if d else 404, d or {"error": "nicht gefunden"})
+            m = re.fullmatch(r"/api/expose/(\d{5,12})", self.path)
+            if m:
+                d = app.live_expose(m.group(1))
+                return self.send(404 if d.get("error") else 200, d)
             self.send(404, {"error": "nicht gefunden"})
 
         def do_POST(self):
