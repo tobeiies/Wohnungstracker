@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import unicodedata
+import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -118,6 +119,9 @@ LIST_COLS = ("id, first_seen, last_seen, gone_since, title, address, zip, distri
              "available_from, energy_class, private, realtor, commission, lat, lon, paywall, features, high_demand")
 
 
+PEOPLE = ("Tobias", "Tessa")
+
+
 class App:
     def __init__(self, db_path):
         self.db_path = db_path
@@ -129,7 +133,69 @@ class App:
         con = tracker.db(self.db_path)
         # Inserate, deren Details schon einmal geoeffnet wurden ("gelesen")
         con.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, seen_at TEXT)")
+        # Chat zwischen Tobias und Tessa; listing_json = Momentaufnahme des geschickten Inserats
+        con.execute("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, author TEXT, "
+                    "text TEXT, listing_id TEXT, listing_json TEXT)")
+        con.execute("CREATE TABLE IF NOT EXISTS chat_read (person TEXT PRIMARY KEY, last_id INTEGER)")
         return con
+
+    def chat(self, since=0):
+        con = self.con()
+        msgs = [dict(r) for r in con.execute("SELECT * FROM chat WHERE id>? ORDER BY id", (since,))]
+        read = {r["person"]: r["last_id"] for r in con.execute("SELECT * FROM chat_read")}
+        con.close()
+        for m in msgs:
+            js = m.pop("listing_json")
+            m["listing"] = json.loads(js) if js else None
+        return {"messages": msgs, "read": read}
+
+    def listing_snapshot(self, lid):
+        """Kurzinfo zu einem Inserat fuer die Chat-Karte (auch fuer Inserate ausserhalb des Trackers)."""
+        con = self.con()
+        r = con.execute("SELECT title, address, quarter, district, rooms, sqm, cold_rent, warm_rent "
+                        "FROM listings WHERE id=?", (lid,)).fetchone()
+        con.close()
+        snap = dict(r) if r else {}
+        if r:
+            st, _ = locate(r["quarter"], r["district"], r["address"])
+            snap["stadtteil"] = st or r["quarter"] or r["district"]
+        ex = self.live_expose(lid)  # meist schon im Cache, weil das Exposé gerade offen war
+        if not ex.get("error"):
+            li = ex["listing"]
+            for k in ("title", "address", "stadtteil", "rooms", "sqm", "cold_rent", "warm_rent"):
+                if snap.get(k) is None:
+                    snap[k] = li.get(k)
+            if ex["pictures"]:
+                snap["picture"] = ex["pictures"][0]["src"]
+        snap = {k: snap.get(k) for k in ("title", "address", "stadtteil", "rooms", "sqm", "cold_rent", "warm_rent", "picture")}
+        return snap if snap["title"] else None
+
+    def post_chat(self, body):
+        author, text = body.get("author"), str(body.get("text") or "").strip()[:4000]
+        lid = str(body.get("listing_id") or "")
+        if author not in PEOPLE:
+            return None
+        if lid and not re.fullmatch(r"\d{5,12}", lid):
+            return None
+        snap = self.listing_snapshot(lid) if lid else None
+        if not text and not lid:
+            return None
+        con = self.con()
+        cur = con.execute("INSERT INTO chat (at, author, text, listing_id, listing_json) VALUES (?,?,?,?,?)",
+                          (dt.datetime.now().isoformat(timespec="seconds"), author, text, lid or None,
+                           json.dumps(snap, ensure_ascii=False) if snap else None))
+        con.commit()
+        con.close()
+        return cur.lastrowid
+
+    def chat_read(self, person, last_id):
+        if person not in PEOPLE:
+            return
+        con = self.con()
+        con.execute("INSERT INTO chat_read (person, last_id) VALUES (?,?) ON CONFLICT(person) DO UPDATE "
+                    "SET last_id=MAX(last_id, excluded.last_id)", (person, int(last_id)))
+        con.commit()
+        con.close()
 
     def mark_seen(self, lid):
         con = self.con()
@@ -289,6 +355,10 @@ def make_handler(app):
                 return self.send(200, page, "text/html; charset=utf-8")
             if self.path == "/api/listings":
                 return self.send(200, app.listings())
+            u = urllib.parse.urlsplit(self.path)
+            if u.path == "/api/chat":
+                since = urllib.parse.parse_qs(u.query).get("since", ["0"])[0]
+                return self.send(200, app.chat(int(since) if since.isdigit() else 0))
             m = re.fullmatch(r"/api/listing/(\w+)", self.path)
             if m:
                 d = app.detail(m.group(1))
@@ -313,6 +383,14 @@ def make_handler(app):
             m = re.fullmatch(r"/api/seen/(\w+)", self.path)
             if m:
                 app.mark_seen(m.group(1))
+                return self.send(200, {"ok": True})
+            if self.path == "/api/chat":
+                mid = app.post_chat(body)
+                return self.send(200 if mid else 400, {"id": mid} if mid else {"error": "ungültige Nachricht"})
+            if self.path == "/api/chat/read":
+                last = body.get("last_id")
+                if isinstance(last, int):
+                    app.chat_read(body.get("person"), last)
                 return self.send(200, {"ok": True})
             if self.path == "/api/profiles":
                 if not isinstance(body, list):

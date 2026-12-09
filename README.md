@@ -22,6 +22,14 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 - Sortierbar nach Erscheinungsdatum, Miete, €/m², Fläche, Einzugsdatum, Online-Dauer …
 - Hinweise direkt in der Zeile: **↓ Preis** (Mietsenkung), **gefragt**, **privat**, **weg seit …**
 - Einzugsdatum farbig markiert, Ausstattung als kurze Tags (Balkon, EBK, Aufzug …)
+- Wohnungen mit eigenem Status (angefragt, abgesagt …) verschwinden aus der Liste und stehen nur noch in der Merkliste
+
+**Chat (Tobias ↔ Tessa)**
+- Wohnungen aus der Detailansicht mit „📨 An … schicken“ verschicken – erscheinen als Karte mit Foto, Klick öffnet das Exposé
+- Freitext-Nachrichten; eingefügte ImmoScout-Links werden automatisch zur Wohnungskarte
+- Zähler für ungelesene Nachrichten am Reiter und im Browser-Tab, „gelesen“-Anzeige; aktualisiert sich alle 10 Sekunden
+- Wer schreibt, wird geraten (Zugriff aus Brasilien = Tessa) und lässt sich oben im Chat umstellen – wird pro Gerät gemerkt
+- Nachrichten liegen in der Datenbank (Tabellen `chat`, `chat_read`) und sind damit Teil der Sicherung
 
 **Karte**
 - Alle Inserate mit Koordinaten, eingefärbt nach Kaltmiete pro m²
@@ -37,11 +45,9 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 - Filterkombinationen als **Suchprofile** speichern und mit einem Klick wieder aufrufen
 
 **Sonstiges**
-- Detailansicht mit allen Eckdaten, Preisverlauf, Mini-Karte sowie **Fotos und Beschreibung live von ImmoScout24**
-- **ImmoScout-Link ins Suchfeld einfügen** (oder eine Exposé-Nummer) → das Exposé öffnet sich direkt im Tracker – auch wenn die Wohnung (noch) nicht im Tracker ist, z. B. außerhalb Düsseldorfs
+- Detailansicht mit allen Eckdaten, Preisverlauf und Mini-Karte
 - Scan per Knopfdruck aus der Oberfläche starten
 - Hell-/Dunkelmodus, eigene Ansicht fürs Handy
-- 🇧🇷 Zugriffe aus Brasilien bekommen automatisch ein pinkes Theme (Länderzuordnung per IP, offline auf dem Pi)
 - Keine externen Python-Pakete nötig – nur die Standardbibliothek
 
 ---
@@ -76,7 +82,6 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 | `pi/caddy.sh` | HTTPS + Passwortschutz mit Caddy |
 | `pi/dyndns.sh` | Eigener Name über dynv6 + IPv6-Update alle 5 Minuten |
 | `pi/git-sichern.sh` | Nächtliche Sicherung des Codes nach GitHub |
-| `pi/geoip-update.sh` | Lädt monatlich die brasilianischen IP-Bereiche (`geo_br.csv`) für das pinke Theme |
 | `pi/db-export.sh` | Erzeugt eine konsistente Kopie der Datenbank für das Backup |
 
 **Nicht im Repo** (siehe `.gitignore`): die Datenbank `wohnungen.db`, Logs und Berichte.
@@ -106,7 +111,6 @@ python3 tracker.py reparse   # gespeicherte Rohdaten neu auswerten
 | 6, 8, 10, 14, 18 Uhr | Scan (`tracker.py daily`) |
 | alle 5 Minuten | IPv6-Adresse an dynv6 melden |
 | 3:30 Uhr | Code-Änderungen nach GitHub sichern |
-| am 3. jedes Monats, 4:15 Uhr | IP-Länderdaten aktualisieren |
 | bei Anmeldung am PC | Datenbank auf den Windows-PC sichern |
 
 Oberfläche (`wohnungstracker.service`) und Caddy starten nach Absturz oder Neustart automatisch.
@@ -178,7 +182,3 @@ der PC holt sie per `scp` ab. Protokoll: `backup.log` im Sicherungsordner.
 | GitHub-Sicherung | `cat ~/git-sichern.log` |
 | Datenbank-Sicherung | `backup.log` im Sicherungsordner auf dem PC |
 | Pi hat Probleme mit Strom/Hitze | `vcgencmd get_throttled` (sollte `0x0` sein) · `vcgencmd measure_temp` |
-
----
-
-IP-Länderdaten: [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0).
