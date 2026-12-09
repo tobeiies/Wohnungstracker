@@ -159,6 +159,8 @@ main { padding: 22px 28px 60px; max-width: 1500px; }
   aside#drawer .close { position: sticky; top: 0; float: right; z-index: 5; font-size: 18px; padding: 6px 14px; }
   dl.kv { grid-template-columns: 112px 1fr; }
   textarea { font-size: 16px; }
+  .track .trow > .btn, .track .trow > select { min-height: 40px; font-size: 15px; }
+  .track .trow > select { flex: 1; }
 }
 .bar.hover { opacity: .75; }
 #tip { position: fixed; pointer-events: none; z-index: 2000; background: var(--surface); color: var(--ink);
@@ -191,6 +193,10 @@ table.list tr.unseen td { font-weight: 600; }
 .gallery a { flex: 0 0 auto; scroll-snap-align: start; position: relative; }
 .gallery img { height: 190px; border-radius: 10px; border: 1px solid var(--border); display: block; background: var(--surface-2); }
 .gallery span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0,0,0,.55); color: #fff; padding: 1px 6px; border-radius: 6px; }
+.track { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; }
+.track h3 { font-size: 13px; margin: 0 0 8px; color: var(--ink-2); }
+.track .trow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.track textarea { min-height: 64px; }
 .extext { white-space: pre-line; line-height: 1.5; color: var(--ink); }
 .exnote { background: var(--accent-wash); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
 #dmap { height: 230px; border-radius: 10px; border: 1px solid var(--border); margin-top: 12px; }
@@ -971,15 +977,15 @@ async function openDrawer(r) {
     ["Zuletzt gesehen", dLong(r.last_seen)], ["Status", r.gone_since ? `vom Markt seit ${dLong(r.gone_since)} – nach ${r.days} Tagen` : `online seit ${r.days} Tagen`]]);
   const hist = el("div", { class: "chart" });
   const live = el("div", {}, el("div", { class: "hint", style: "margin-top:12px" }, "Fotos und Beschreibung werden geladen …"));
-  body.replaceChildren(el("h2", {}, r.title || "Inserat"),
+  body.replaceChildren(...[el("h2", {}, r.title || "Inserat"),
+    el("div", { class: "track" }, el("h3", {}, "Mein Tracking"),
+      el("div", { class: "trow" }, star, status, saved), note),
     el("div", {}, el("a", { href: `https://www.immobilienscout24.de/expose/${r.id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗")),
     r.external ? el("div", { class: "exnote" }, "Nicht im Tracker – live von ImmoScout24 geladen (z. B. außerhalb Düsseldorfs oder seit dem letzten Scan neu).") : null,
     live,
     el("dl", { class: "kv" }, kv.filter(([, v]) => v != null && v !== "" && v !== "–").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v instanceof Node ? v : String(v))])),
     el("div", { id: "dmap" }),
-    r.external ? null : el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Kaltmiete im Verlauf"), r.external ? null : hist,
-    el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Mein Tracking"),
-    el("div", { style: "display:flex;gap:8px;align-items:center;margin-bottom:8px" }, star, status, saved), note);
+    r.external ? null : el("h3", { style: "font-size:14px;margin:18px 0 6px" }, "Kaltmiete im Verlauf"), r.external ? null : hist].filter(x => x != null));
   if (!r.external) lineChart(hist, (d.history || []).map(x => ({ x: x.day, y: x.cold_rent })), { h: 140, yFmt: v => nf0.format(v) + " €", label: "kalt", min0: false });
   drawerMap(r);
   // Fotos & Beschreibung live nachladen (Drawer koennte inzwischen ein anderes Inserat zeigen)
