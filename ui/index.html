@@ -1034,7 +1034,12 @@ function saveNote(r) {
 function render() {
   if (!DATA) return;
   if (F.tab === "overview") renderOverview();
-  if (F.tab === "list") renderTable($("#listTable"), ALL.filter(r => baseFilter(r) && inPeriod(r) && statusOk(r)), $("#listInfo"), F.limit);
+  if (F.tab === "list") {   // Inserate mit eigenem Status (angefragt, abgesagt …) stehen nur noch in der Merkliste
+    const all = ALL.filter(r => baseFilter(r) && inPeriod(r) && statusOk(r)), rows = all.filter(r => !r.my_status);
+    renderTable($("#listTable"), rows, $("#listInfo"), F.limit);
+    const hid = all.length - rows.length;
+    if (hid) $("#listInfo").append(el("span", { style: "color:var(--muted);margin-left:8px" }, `${fmt(hid)} mit Status ausgeblendet → Merkliste`));
+  }
   if (F.tab === "watch") {
     const w = ALL.filter(r => r.star || r.my_status);
     renderTable($("#watchTable"), w.filter(r => !r.gone_since), $("#watchInfo"), 1e6, "Noch nichts gemerkt – in „Inserate“ auf ☆ klicken oder einen Status setzen");
