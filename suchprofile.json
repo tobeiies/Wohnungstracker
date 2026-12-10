@@ -18,7 +18,7 @@
   },
   {
     "name": "New2411",
-    "standard": true,
+    "standard": false,
     "filter": {
       "move": "all",
       "moveOpen": false,
@@ -38,6 +38,40 @@
         "Pempelfort",
         "Stadtmitte",
         "Mörsenbroich"
+      ],
+      "roomsMin": "2",
+      "roomsMax": "3",
+      "sqmMin": "",
+      "sqmMax": "",
+      "coldMax": "1000",
+      "warmMax": "1200",
+      "provider": "all",
+      "feats": [],
+      "q": ""
+    }
+  },
+  {
+    "name": "Tessa",
+    "standard": true,
+    "filter": {
+      "move": "all",
+      "moveOpen": false,
+      "zone": "",
+      "areas": [
+        "Volmerswerth",
+        "Friedrichstadt",
+        "Unterbilk",
+        "Düsseltal",
+        "Flingern-Nord",
+        "Flingern-Süd",
+        "Altstadt",
+        "Carlstadt",
+        "Derendorf",
+        "Golzheim",
+        "Pempelfort",
+        "Stadtmitte",
+        "Mörsenbroich",
+        "Bilk"
       ],
       "roomsMin": "2",
       "roomsMax": "3",
