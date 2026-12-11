@@ -828,15 +828,22 @@ const COLS = [
   ["provider", "Anbieter", r => r.private === 1 ? "privat" : r.realtor || ""], ["my_status", "Mein Status", r => r.my_status || ""],
   ["title", "Titel", r => r.title || ""]];
 
+// Merkliste: Anbieter nur als privat/Makler, Straße vor dem Titel
+const WATCH = () => F.tab === "watch";
+function street(r) {   // "Eisenstraße 108, 40227 Düsseldorf, Oberbilk" -> "Eisenstraße 108"
+  const s = (r.address || "").split(",")[0].trim();
+  return s && !/^\d{5}\b/.test(s) && !/düsseldorf/i.test(s) ? s : null;
+}
+const titleWithStreet = r => WATCH() && street(r) ? [el("b", {}, street(r)), " · ", r.title || ""] : [r.title || ""];
 function rowCells(r) {
   const star = el("button", { class: "star" + (r.star ? " on" : ""), title: "Merken" }, r.star ? "★" : "☆");
   star.onclick = e => { e.stopPropagation(); r.star = r.star ? 0 : 1; saveNote(r); render(); };
   return [star, el("span", {}, newPill(r), dLong(r.first_seen)), r.days + (r.censored ? "+" : ""), r.stadtteil, fmt(r.rooms, nf1), fmt(r.sqm),
     eur(r.cold_rent), eur(r.warm_rent), fmt(r.eur_sqm, nf2), moveCell(r),
     el("span", {}, r.feat.map(f => el("span", { class: "pill feat" }, FEAT_SHORT[f] || f))),
-    r.private === 1 ? el("span", { class: "pill priv" }, "privat") : (r.realtor || (r.private === 0 ? "Makler" : "–")),
+    r.private === 1 ? el("span", { class: "pill priv" }, "privat") : WATCH() ? (r.private === 0 || r.realtor ? "Makler" : "–") : (r.realtor || (r.private === 0 ? "Makler" : "–")),
     r.my_status ? el("span", { class: "pill" }, r.my_status) : "",
-    el("span", {}, r.title || "", r.gone_since ? el("span", { class: "pill", style: "margin-left:6px" }, "weg seit " + dLong(r.gone_since)) : null, r.drop ? el("span", { class: "pill drop", style: "margin-left:6px" }, "↓ Preis") : null,
+    el("span", {}, titleWithStreet(r),r.gone_since ? el("span", { class: "pill", style: "margin-left:6px" }, "weg seit " + dLong(r.gone_since)) : null, r.drop ? el("span", { class: "pill drop", style: "margin-left:6px" }, "↓ Preis") : null,
       r.high_demand === 1 ? el("span", { class: "pill", style: "margin-left:6px" }, "gefragt") : null)];
 }
 
@@ -855,12 +862,12 @@ function mobileCard(r) {
   star.onclick = e => { e.stopPropagation(); r.star = r.star ? 0 : 1; saveNote(r); render(); };
   const pill = (cls, t) => el("span", { class: "pill " + cls }, t);
   return el("div", { class: "mcard" },
-    el("div", { class: "t" }, newPill(r), r.title || "Inserat"), star,
+    el("div", { class: "t" }, newPill(r), WATCH() && street(r) ? titleWithStreet(r) : r.title || "Inserat"), star,
     el("div", { class: "m" }, `${r.stadtteil || "–"} · ${fmt(r.rooms, nf1)} Zi. · ${fmt(r.sqm)} m² · ${r.gone_since ? "weg seit " + dLong(r.gone_since) : (r.days === 0 ? "heute neu" : "seit " + r.days + (r.days === 1 ? " Tag" : " Tagen"))}`),
     el("div", { class: "p" }, el("b", {}, eur(r.warm_rent)), " warm · ", eur(r.cold_rent), " kalt · ", fmt(r.eur_sqm, nf2), " €/m²"),
     el("div", { class: "pills" },
       r.available_from ? moveCell(r) : null,
-      r.private === 1 ? pill("priv", "privat") : null,
+      r.private === 1 ? pill("priv", "privat") : WATCH() && (r.private === 0 || r.realtor) ? pill("", "Makler") : null,
       r.drop ? pill("drop", "↓ Preis") : null,
       r.high_demand === 1 ? pill("", "gefragt") : null,
       r.my_status ? pill("", r.my_status) : null,
@@ -899,8 +906,8 @@ function renderTable(table, rows, info, limit, emptyMsg = "Keine Inserate für d
     table.append(tr);
   }
   const unseen = rows.filter(r => !r.seen).length;
-  info.replaceChildren(`${fmt(rows.length)} Inserate`, unseen ? el("span", { class: "pill new", style: "margin-left:8px" }, `${fmt(unseen)} neu`) : null,
-    el("span", { class: "mvlegend" }, "Einzug:", el("span", { class: "mv yellow" }, "ab Mitte Feb."), el("span", { class: "mv green" }, "ab Mitte März")));
+  info.replaceChildren(...[`${fmt(rows.length)} Inserate`, unseen ? el("span", { class: "pill new", style: "margin-left:8px" }, `${fmt(unseen)} neu`) : null,
+    el("span", { class: "mvlegend" }, "Einzug:", el("span", { class: "mv yellow" }, "ab Mitte Feb."), el("span", { class: "mv green" }, "ab Mitte März"))].filter(Boolean));
   if (rows.length > limit) { const more = el("button", { class: "btn", style: "margin-left:10px" }, "mehr anzeigen");
     more.onclick = () => { F.limit += 300; render(); }; info.append(more); }
   if (!rows.length) table.append(el("tr", {}, el("td", { colspan: COLS.length, class: "empty" }, emptyMsg)));
@@ -916,14 +923,21 @@ function renderMap() {
     layer = L.layerGroup().addTo(map);
   }
   setTimeout(() => map.invalidateSize(), 0);
-  const rows = ALL.filter(r => baseFilter(r) && inPeriod(r) && statusOk(r) && r.lat && r.lon);
+  // angefragt = gelb, Besichtigung = grün: groesser, obenauf und unabhaengig von den Filtern (solange online)
+  const MARK = { "angefragt": "#f5c400", "Besichtigung": "#1fbf4f" };
+  const marked = r => MARK[r.my_status] && !r.gone_since;
+  const rows = ALL.filter(r => r.lat && r.lon && (marked(r) || (baseFilter(r) && inPeriod(r) && statusOk(r))))
+    .sort((a, b) => !!marked(a) - !!marked(b));
   const ramp = css("--seq").split(",").map(x => x.trim());
   const vals = rows.map(r => r.eur_sqm).filter(Boolean).sort((a, b) => a - b);
   const lo = vals[Math.floor(vals.length * .05)] || 10, hi = vals[Math.floor(vals.length * .95)] || 20;
   const col = v => v == null ? css("--muted") : ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor((v - lo) / (hi - lo || 1) * ramp.length)))];
   $("#mapRamp").replaceChildren(...ramp.map(c => el("span", { style: `background:${c}` })));
   $("#mapLo").textContent = nf0.format(lo) + " €"; $("#mapHi").textContent = nf0.format(hi) + " €";
-  $("#mapInfo").textContent = `· ${fmt(rows.length)} Inserate mit Koordinaten`;
+  const nm = s => rows.filter(r => marked(r) && r.my_status === s).length;
+  $("#mapInfo").replaceChildren(`· ${fmt(rows.length)} Inserate mit Koordinaten · `,
+    ...Object.entries(MARK).map(([s, c]) => el("span", { style: "margin-left:8px;white-space:nowrap" },
+      el("span", { style: `display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};border:2px solid #111;vertical-align:-2px;margin-right:4px` }), `${s} (${nm(s)})`)));
   layer.clearLayers();
   // Gebiete immer einzeichnen; das aktive kraeftiger
   let fitTo = null;
@@ -938,9 +952,12 @@ function renderMap() {
   if (fitTo && map._zone !== F.zone) setTimeout(() => { map.invalidateSize(); map.fitBounds(fitTo.getBounds(), { padding: [20, 20], animate: false }); }, 50);
   map._zone = F.zone;
   for (const r of rows) {
-    const mk = L.circleMarker([r.lat, r.lon], { radius: r.star ? 8 : 6, color: css("--surface"), weight: 2,
-      fillColor: col(r.eur_sqm), fillOpacity: r.gone_since ? .45 : .95 });
-    const pop = el("div", {}, el("b", {}, r.title || ""), el("br"),
+    const mk = marked(r)
+      ? L.circleMarker([r.lat, r.lon], { radius: 11, color: "#111", weight: 2.5, fillColor: MARK[r.my_status], fillOpacity: 1 })
+      : L.circleMarker([r.lat, r.lon], { radius: r.star ? 8 : 6, color: css("--surface"), weight: 2,
+        fillColor: col(r.eur_sqm), fillOpacity: r.gone_since ? .45 : .95 });
+    const pop = el("div", {}, r.my_status ? el("span", { class: "pill", style: marked(r) ? `background:${MARK[r.my_status]};color:#111;border-color:transparent;margin-bottom:3px` : "margin-bottom:3px" }, r.my_status) : null,
+      r.my_status ? el("br") : null, el("b", {}, (street(r) ? street(r) + " · " : "") + (r.title || "")), el("br"),
       `${r.stadtteil} · ${fmt(r.rooms, nf1)} Zi. · ${fmt(r.sqm)} m²`, el("br"),
       `${eur(r.cold_rent)} kalt · ${fmt(r.eur_sqm, nf2)} €/m²`, el("br"),
       `${r.gone_since ? "weg seit " + dLong(r.gone_since) : "online seit " + r.days + " Tagen"}`, el("br"));
@@ -1019,7 +1036,9 @@ async function openDrawer(r) {
   body.replaceChildren(...[el("h2", {}, r.title || "Inserat"),
     el("div", { class: "track" }, el("h3", {}, "Mein Tracking"),
       el("div", { class: "trow" }, star, status, saved), note, shareRow(r)),
-    el("div", {}, el("a", { href: `https://www.immobilienscout24.de/expose/${r.id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗")),
+    el("div", { style: "display:flex;gap:14px;align-items:center;flex-wrap:wrap" },
+      el("a", { href: `https://www.immobilienscout24.de/expose/${r.id}`, target: "_blank", rel: "noopener" }, "Auf ImmoScout24 öffnen ↗"),
+      el("a", { class: "btn", href: `/druck?ids=${r.id}&auto=1`, target: "_blank", style: "text-decoration:none", title: "Doppelseite mit allen wichtigen Infos zum Ausdrucken" }, "🖨 Drucken")),
     r.external ? el("div", { class: "exnote" }, "Nicht im Tracker – live von ImmoScout24 geladen (z. B. außerhalb Düsseldorfs oder seit dem letzten Scan neu).") : null,
     live,
     el("dl", { class: "kv" }, kv.filter(([, v]) => v != null && v !== "" && v !== "–").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v instanceof Node ? v : String(v))])),

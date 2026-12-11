@@ -168,13 +168,19 @@ function drawMap(box, r) {
 (async () => {
   const data = await getJSON("/api/listings");
   let rows = (data.listings || []).filter(match);
+  // einzeln gedruckte Inserate, die nicht im Tracker sind (z. B. per Link geöffnet): Daten live von ImmoScout24
+  for (const id of IDS.filter(id => !rows.some(r => r.id === id))) {
+    const ex = await getJSON("/api/expose/" + id);
+    if (!ex.error) rows.push(Object.assign({}, ex.listing, { features: typeof ex.listing.features === "string" ? ex.listing.features : JSON.stringify(ex.listing.features || []), first_seen: null }));
+  }
   const goneCount = rows.filter(r => r.gone_since).length;
   if (!WITH_GONE && !IDS.length) rows = rows.filter(r => !r.gone_since);
   rows.sort((a, b) => (a.warm_rent || 1e9) - (b.warm_rent || 1e9));
   const label = IDS.length ? "Auswahl" : STATUS === "alle" ? "Merkliste" : STATUS === "-" ? "★ ohne Status" : `Status „${STATUS}“`;
   $("#cap").textContent = `Druckansicht – ${label}`;
   document.title = `Wohnungen – ${label}`;
-  $("#info").textContent = `${rows.length} Wohnungen · je 2 Seiten (beidseitig drucken)` +
+  if (rows.length === 1) { $("#cap").textContent = "Druckansicht – " + (rows[0].title || "Inserat " + rows[0].id); document.title = rows[0].title || document.title; }
+  $("#info").textContent = (rows.length === 1 ? "2 Seiten (beidseitig drucken)" : `${rows.length} Wohnungen · je 2 Seiten (beidseitig drucken)`) +
     (goneCount && !WITH_GONE && !IDS.length ? ` · ${goneCount} nicht mehr online, weggelassen` : "");
   if (!rows.length) { $("#out").replaceChildren(el("div", { class: "empty" }, "Keine passenden Wohnungen.")); return; }
   const full = await Promise.all(rows.map(async r => [r, await getJSON("/api/listing/" + r.id), await getJSON("/api/expose/" + r.id)]));
@@ -182,6 +188,11 @@ function drawMap(box, r) {
   $("#out").replaceChildren(...full.flatMap(([r, d, ex], i) => { const s = sheet(r, d && !d.error ? d : {}, ex, i + 1, rows.length); if (s.map) maps.push(s.map); return s.pages; }));
   maps.forEach(f => f());
   document.body.dataset.ready = "1";
+  // aus der Detailansicht (&auto=1): Druckdialog öffnen, sobald Fotos und Karte geladen sind
+  if (P.get("auto") === "1") {
+    await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(res => { i.onload = i.onerror = res; })));
+    setTimeout(() => print(), 1500);
+  }
 })();
 </script>
 </body>
