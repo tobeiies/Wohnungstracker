@@ -356,6 +356,8 @@ def make_handler(app):
             if self.path == "/api/listings":
                 return self.send(200, app.listings())
             u = urllib.parse.urlsplit(self.path)
+            if u.path == "/druck":  # Druckansicht (Doppelseite pro Wohnung)
+                return self.send(200, (UI.parent / "druck.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/chat":
                 since = urllib.parse.parse_qs(u.query).get("since", ["0"])[0]
                 return self.send(200, app.chat(int(since) if since.isdigit() else 0))

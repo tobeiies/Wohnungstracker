@@ -1209,7 +1209,9 @@ function render() {
       .filter(([v, , n]) => !v || n || v === ws);
     $("#watchStatusSeg").replaceChildren(...opts.map(([v, l, n]) => {
       const b = el("button", { class: v === ws ? "on" : "" }, `${l} (${n})`);
-      b.onclick = () => { F.watchStatus = v; changed(); }; return b; }));
+      b.onclick = () => { F.watchStatus = v; changed(); }; return b; }),
+      el("a", { class: "btn", href: "/druck?status=" + encodeURIComponent(ws || "alle"), target: "_blank", style: "margin-left:auto;text-decoration:none;display:inline-flex;align-items:center",
+        title: "Doppelseite pro Wohnung zum Ausdrucken (nur Wohnungen, die noch online sind)" }, "🖨 Drucken"));
     const w = wAll.filter(okWS);
     renderTable($("#watchTable"), w.filter(r => !r.gone_since), $("#watchInfo"), 1e6, ws ? "Keine Wohnung mit diesem Status mehr online" : "Noch nichts gemerkt – in „Inserate“ auf ☆ klicken oder einen Status setzen");
     const gone = F.goneScope === "watch" || ws ? w.filter(r => r.gone_since) : ALL.filter(r => r.gone_since && (r.star || r.my_status || (baseFilter(r) && inPeriod(r))));

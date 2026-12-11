@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wohnungen – Druckansicht</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Druckansicht: pro Wohnung eine Doppelseite A4 (Vorder- und Rückseite) */
+@page { size: A4; margin: 10mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root { --ink: #1a1a1a; --ink2: #555; --muted: #888; --line: #d9d9d9; --wash: #f2f4f7; --accent: #2a6fdb; }
+body { margin: 0; font: 10pt/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: #e9e9e9; }
+.bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #222; color: #fff; font-size: 13px; }
+.bar button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+.bar .hint { color: #bbb; }
+.page { width: 190mm; height: 276mm; margin: 8mm auto; background: #fff; padding: 0; overflow: hidden; position: relative;
+  display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+@media screen { .page { padding: 8mm; width: 206mm; height: 292mm; } }
+@media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; } }
+.top { display: flex; gap: 8px; align-items: center; color: var(--ink2); font-size: 9pt; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; font-size: 8.5pt; }
+.pill.grey { background: var(--wash); color: var(--ink); }
+.pill.warn { background: #c0392b; }
+h1 { font-size: 15pt; line-height: 1.25; margin: 4px 0 2px; }
+.addr { font-size: 10.5pt; color: var(--ink2); }
+.photos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3mm; height: 92mm; margin: 4mm 0; overflow: hidden; flex: none; }
+.photos img { min-height: 0; min-width: 0; }
+.photos img, .grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 2mm; display: block; background: var(--wash); }
+.photos img:first-child { grid-row: span 2; }
+.photos.one { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .photos.one img { grid-row: auto; }
+.photos.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .photos.two img { grid-row: auto; }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-bottom: 4mm; }
+.num { background: var(--wash); border-radius: 2mm; padding: 2.5mm 3mm; }
+.num b { display: block; font-size: 13pt; font-variant-numeric: tabular-nums; }
+.num span { font-size: 8pt; color: var(--ink2); }
+.num.main { background: var(--accent); color: #fff; } .num.main span { color: #e6eeff; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+table.kv { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+table.kv td { padding: 1.3mm 0; border-bottom: 0.2mm solid var(--line); vertical-align: top; }
+table.kv td:first-child { color: var(--ink2); width: 42%; padding-right: 2mm; }
+h2 { font-size: 10.5pt; margin: 0 0 2mm; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); }
+.chips span { display: inline-block; background: var(--wash); border-radius: 3mm; padding: .5mm 2.5mm; margin: 0 1.5mm 1.5mm 0; font-size: 9pt; }
+.box { border: 0.3mm solid var(--line); border-radius: 2mm; padding: 3mm; }
+.note { white-space: pre-wrap; }
+.lines { flex: 1; background-image: repeating-linear-gradient(transparent 0 6.6mm, var(--line) 6.6mm 6.8mm); min-height: 14mm; }
+.foot { margin-top: auto; padding-top: 2mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); border-top: 0.2mm solid var(--line); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; margin-bottom: 4mm; flex: none; }
+.grid img { height: 58mm; } .grid.two img { height: 44mm; }
+.texts { column-count: 2; column-gap: 6mm; font-size: 9pt; line-height: 1.38; overflow: hidden; flex: 1; min-height: 0; }
+.texts h3 { font-size: 9.5pt; margin: 0 0 1mm; break-after: avoid; }
+.texts p { margin: 0 0 3mm; white-space: pre-line; }
+.bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; height: 78mm; margin-top: 3mm; }
+.map { border-radius: 2mm; border: 0.3mm solid var(--line); height: 100%; }
+.check { font-size: 8.8pt; columns: 1; margin: 0; padding: 0; list-style: none; }
+.check li { margin: 0 0 1.2mm; } .check li::before { content: "☐ "; font-size: 10pt; }
+.empty { margin: 30mm auto; text-align: center; color: var(--ink2); font-size: 12pt; }
+.gonebanner { background: #fdecea; color: #8a1f11; border-radius: 2mm; padding: 2mm 3mm; margin: 3mm 0 0; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="bar"><b id="cap">Druckansicht</b><span class="hint" id="info">lädt …</span><span style="flex:1"></span>
+  <button onclick="print()">Drucken / als PDF speichern</button></div>
+<div id="out"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = (v, f = nf0, u = "") => v == null || v === "" || isNaN(v) ? null : f.format(v) + u;
+const eur = v => fmt(v, nf0, " €");
+const dLong = s => s ? new Date(s + "T00:00:00").toLocaleDateString("de-DE") : null;
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (v != null) e.setAttribute(k, v); }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+  return e;
+}
+const getJSON = async u => { try { const r = await fetch(u); return await r.json(); } catch (e) { return { error: "Verbindung" }; } };
+
+// ?status=interessant (Standard) | alle (★ oder Status) | - (nur ★ ohne Status) · &weg=1 auch Inserate, die nicht mehr online sind · &ids=1,2
+const P = new URLSearchParams(location.search);
+const STATUS = P.get("status") ?? "interessant", WITH_GONE = P.get("weg") === "1", IDS = (P.get("ids") || "").split(",").filter(Boolean);
+const match = r => IDS.length ? IDS.includes(r.id)
+  : STATUS === "alle" ? (r.star || r.my_status) : STATUS === "-" ? (r.star && !r.my_status) : r.my_status === STATUS;
+
+const CHECK = ["Nebenkosten: was ist enthalten, letzte Abrechnung?", "Heizung & Warmwasser: Art, Alter, Verbrauch",
+  "Fenster, Feuchtigkeit / Schimmel, Bad lüften", "Steckdosen, Internet (Glasfaser?), Handyempfang",
+  "Keller, Waschmaschinen-Anschluss, Fahrradplatz", "Lärm: Straße, Nachbarn, Gastronomie", "Einzugstermin, Mindestmietdauer, Staffel-/Indexmiete",
+  "Wie viele Bewerber? Wann wird entschieden?", "Unterlagen: Schufa, Einkommensnachweise, Mietschuldenfreiheit, Ausweis"];
+
+function page(kids, r, n, total, side) {
+  return el("div", { class: "page" }, kids,
+    el("div", { class: "foot" }, el("span", {}, `Exposé ${r.id} · immobilienscout24.de/expose/${r.id}`),
+      el("span", {}, `Wohnung ${n} von ${total} · ${side} · gedruckt ${new Date().toLocaleDateString("de-DE")}`)));
+}
+
+function sheet(r, d, ex, n, total) {
+  const live = ex && !ex.error;
+  const pics = live ? ex.pictures.map(p => p.src || p.full) : [];
+  const feats = (() => { try { return JSON.parse(r.features || "[]"); } catch (e) { return []; } })();
+  const days = r.first_seen ? Math.round((Date.now() - new Date(r.first_seen + "T00:00:00")) / 864e5) : null;
+  const cold = r.cold_rent ?? d.cold_rent, warm = r.warm_rent ?? d.warm_rent, sqm = r.sqm ?? d.sqm;
+  const nk = d.service_charge ?? r.service_charge, heat = d.heating_costs;
+  const energy = d.energy_class && d.energy_class !== "NO_INFORMATION" ? d.energy_class : null;
+  const kv = [
+    ["Kaltmiete", eur(cold) + (r.first_price && cold && r.first_price !== cold ? ` (vorher ${eur(r.first_price)})` : "")],
+    ["Nebenkosten", eur(nk)], ["Heizkosten", heat != null ? eur(heat) : nk != null ? "in NK / nicht angegeben" : null],
+    ["Warmmiete", eur(warm)], ["Kaution", eur(r.deposit ?? d.deposit)],
+    ["Einzug kostet ca.", warm && (r.deposit ?? d.deposit) ? eur(warm + (r.deposit ?? d.deposit)) + " (Kaution + 1. Warmmiete)" : null],
+    ["€/m² kalt", cold && sqm ? fmt(cold / sqm, nf2, " €") : null],
+    ["Etage", d.floor], ["Baujahr", d.year_built], ["Zustand", d.condition], ["Heizung", d.heating], ["Energieklasse", energy],
+    ["Bezugsfrei ab", r.available_from ?? d.available_from],
+    ["Anbieter", r.private === 1 ? "privat" : (r.realtor || d.realtor || (r.private === 0 ? "Makler/Firma" : null))],
+    ["Provision", d.commission],
+    ["Online seit", r.first_seen ? `${dLong(r.first_seen)} (${days} Tage)` : null],
+    ["Nachfrage", r.high_demand === 1 ? "hoch (laut ImmoScout)" : null],
+  ].filter(([, v]) => v != null && v !== "");
+  const half = Math.ceil(kv.length / 2);
+  const tbl = rows => el("table", { class: "kv" }, rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, String(v)))));
+
+  const head = [
+    el("div", { class: "top" }, r.my_status ? el("span", { class: "pill" }, r.my_status) : null, r.star ? el("span", { class: "pill grey" }, "★ gemerkt") : null,
+      el("span", {}, [r.stadtteil, r.bezirk].filter(Boolean).join(" · "))),
+    el("h1", {}, r.title || "Inserat " + r.id),
+    el("div", { class: "addr" }, r.address || "Adresse nicht angegeben"),
+    r.gone_since ? el("div", { class: "gonebanner" }, `Nicht mehr online seit ${dLong(r.gone_since)}`) : null];
+  const top3 = pics.slice(0, 3);
+  const photos = top3.length ? el("div", { class: "photos" + (top3.length === 1 ? " one" : top3.length === 2 ? " two" : "") }, top3.map(src => el("img", { src, referrerpolicy: "no-referrer" }))) : el("div", { style: "height:6mm" });
+  const nums = el("div", { class: "nums" },
+    [[eur(warm), "warm / Monat", "main"], [eur(cold), "kalt"], [fmt(r.rooms ?? d.rooms, nf1), "Zimmer"], [fmt(sqm, nf0, " m²"), "Wohnfläche"]]
+      .map(([v, l, c]) => el("div", { class: "num" + (c ? " " + c : "") }, el("b", {}, v || "–"), el("span", {}, l))));
+  const front = [head, photos, nums,
+    el("div", { class: "cols" }, tbl(kv.slice(0, half)), tbl(kv.slice(half))),
+    feats.length ? el("div", { style: "margin-top:4mm" }, el("h2", {}, "Ausstattung"), el("div", { class: "chips" }, feats.map(f => el("span", {}, f)))) : null,
+    el("div", { class: "box", style: "margin-top:4mm;flex:1;display:flex;flex-direction:column;min-height:0" },
+      el("h2", {}, "Meine Notizen"), r.note ? el("div", { class: "note" }, r.note) : null, el("div", { class: "lines" }))];
+
+  // Rückseite: bis zu 6 weitere Fotos; bei langen Texten nur eine Reihe, damit die Beschreibung Platz hat
+  const textLen = live ? ex.texts.reduce((s, t) => s + t.text.length, 0) : 0;
+  const more = pics.slice(3, textLen > 2200 ? 6 : 9);
+  const texts = live && ex.texts.length ? ex.texts.map(t => [el("h3", {}, t.title || "Beschreibung"), el("p", {}, t.text)])
+    : [el("p", { style: "color:#888" }, live ? "Keine Beschreibung im Inserat." : "Beschreibung nicht verfügbar – Inserat ist nicht mehr online.")];
+  const mapBox = el("div", { class: "map" });
+  const back = [
+    el("div", { class: "top", style: "margin-bottom:3mm" }, el("b", { style: "color:#1a1a1a" }, r.title || "Inserat " + r.id)),
+    more.length ? el("div", { class: "grid" + (more.length > 3 ? " two" : "") }, more.map(src => el("img", { src, referrerpolicy: "no-referrer" }))) : null,
+    el("div", { class: "texts" }, texts),
+    el("div", { class: "bottom" },
+      r.lat && r.lon ? mapBox : el("div", { class: "box" }, el("h2", {}, "Lage"), r.stadtteil || "–", el("div", { class: "lines", style: "height:60mm" })),
+      el("div", { class: "box", style: "display:flex;flex-direction:column" }, el("h2", {}, "Bei der Besichtigung"),
+        el("ul", { class: "check" }, CHECK.map(c => el("li", {}, c))), el("div", { class: "lines" })))];
+  const pages = [page(front, r, n, total, "Seite 1"), page(back, r, n, total, "Seite 2")];
+  return { pages, map: r.lat && r.lon ? () => drawMap(mapBox, r) : null };
+}
+
+function drawMap(box, r) {
+  if (typeof L === "undefined") { box.replaceChildren(el("div", { style: "padding:4mm" }, "Karte nicht verfügbar")); return; }
+  const m = L.map(box, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, fadeAnimation: false, zoomAnimation: false })
+    .setView([r.lat, r.lon], 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m);
+  L.circleMarker([r.lat, r.lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#2a6fdb", fillOpacity: 1 }).addTo(m);
+}
+
+(async () => {
+  const data = await getJSON("/api/listings");
+  let rows = (data.listings || []).filter(match);
+  const goneCount = rows.filter(r => r.gone_since).length;
+  if (!WITH_GONE && !IDS.length) rows = rows.filter(r => !r.gone_since);
+  rows.sort((a, b) => (a.warm_rent || 1e9) - (b.warm_rent || 1e9));
+  const label = IDS.length ? "Auswahl" : STATUS === "alle" ? "Merkliste" : STATUS === "-" ? "★ ohne Status" : `Status „${STATUS}“`;
+  $("#cap").textContent = `Druckansicht – ${label}`;
+  document.title = `Wohnungen – ${label}`;
+  $("#info").textContent = `${rows.length} Wohnungen · je 2 Seiten (beidseitig drucken)` +
+    (goneCount && !WITH_GONE && !IDS.length ? ` · ${goneCount} nicht mehr online, weggelassen` : "");
+  if (!rows.length) { $("#out").replaceChildren(el("div", { class: "empty" }, "Keine passenden Wohnungen.")); return; }
+  const full = await Promise.all(rows.map(async r => [r, await getJSON("/api/listing/" + r.id), await getJSON("/api/expose/" + r.id)]));
+  const maps = [];
+  $("#out").replaceChildren(...full.flatMap(([r, d, ex], i) => { const s = sheet(r, d && !d.error ? d : {}, ex, i + 1, rows.length); if (s.map) maps.push(s.map); return s.pages; }));
+  maps.forEach(f => f());
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
