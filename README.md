@@ -22,6 +22,7 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 - Sortierbar nach Erscheinungsdatum, Miete, €/m², Fläche, Einzugsdatum, Online-Dauer …
 - Hinweise direkt in der Zeile: **↓ Preis** (Mietsenkung), **gefragt**, **privat**, **weg seit …**
 - Einzugsdatum farbig markiert, Ausstattung als kurze Tags (Balkon, EBK, Aufzug …)
+- Rotes **Miete**-Tag, wenn die Beschreibung eine Mindestmietdauer bzw. einen Kündigungsverzicht/-ausschluss nennt (Texterkennung in `tracker.py`, `has_min_rent`)
 - Wohnungen mit eigenem Status (angefragt, abgesagt …) verschwinden aus der Liste und stehen nur noch in der Merkliste
 
 **Chat (Tobias ↔ Tessa)**

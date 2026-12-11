@@ -135,7 +135,7 @@ function sheet(r, d, ex, n, total) {
       .map(([v, l, c]) => el("div", { class: "num" + (c ? " " + c : "") }, el("b", {}, v || "–"), el("span", {}, l))));
   const front = [head, photos, nums,
     el("div", { class: "cols" }, tbl(kv.slice(0, half)), tbl(kv.slice(half))),
-    feats.length ? el("div", { style: "margin-top:4mm" }, el("h2", {}, "Ausstattung"), el("div", { class: "chips" }, feats.map(f => el("span", {}, f)))) : null,
+    feats.length ? el("div", { style: "margin-top:4mm" }, el("h2", {}, "Ausstattung"), el("div", { class: "chips" }, feats.map(f => el("span", f === "Mindestmietdauer" ? { style: "background:#d03b3b;color:#fff;font-weight:700" } : {}, f)))) : null,
     el("div", { class: "box", style: "margin-top:4mm;flex:1;display:flex;flex-direction:column;min-height:0" },
       el("h2", {}, "Meine Notizen"), r.note ? el("div", { class: "note" }, r.note) : null, el("div", { class: "lines" }))];
 

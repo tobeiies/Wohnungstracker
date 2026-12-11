@@ -218,6 +218,26 @@ FEATURES = {"obj_balcony": "Balkon/Terrasse", "obj_hasKitchen": "Einbauküche", 
             "obj_cellar": "Keller", "obj_garden": "Garten", "obj_barrierFree": "barrierefrei",
             "obj_newlyConst": "Neubau", "obj_assistedLiving": "betreutes Wohnen"}
 
+# Mindestmietdauer im Beschreibungstext ("Mindestmietzeit 2 Jahre", "24 Monate Kündigungsverzicht" ...)
+MIN_RENT = re.compile(r"mindest[\s-]*(?:miet|vertrags|lauf)\w*|k(?:ü|ue)ndigungs(?:verzicht|ausschlu(?:ss|ß))"
+                      r"|ausschluss des (?:ordentlichen )?k(?:ü|ue)ndigungsrechts"
+                      r"|verzicht auf (?:das|die) (?:ordentliche )?k(?:ü|ue)ndigung", re.I)
+
+
+def has_min_rent(data):
+    for s in data.get("sections") or []:
+        if s.get("type") != "TEXT_AREA":
+            continue
+        t = s.get("text") or ""
+        for m in MIN_RENT.finditer(t):
+            # "keine Mindestmietdauer", "ohne Kündigungsverzicht", "Mindestmietdauer: keine" zaehlen nicht
+            if re.search(r"(?:kein\w*|ohne)\s+$", t[max(0, m.start() - 12):m.start()], re.I):
+                continue
+            if re.match(r"\s*:?\s*(?:keine?|nein|entf(?:ä|ae)llt|-)(?:\W|$)", t[m.end():m.end() + 14], re.I):
+                continue
+            return True
+    return False
+
 
 def parse_expose(data):
     """Aus der Detailansicht alles Nuetzliche holen: erst strukturierte Parameter, dann Text-Labels."""
@@ -246,6 +266,8 @@ def parse_expose(data):
     feats = [name for k, name in FEATURES.items() if ad.get(k) == "y"]
     if ad.get("obj_petsAllowed") in ("yes", "negotiable"):
         feats.append("Haustiere " + ("ja" if ad["obj_petsAllowed"] == "yes" else "n. V."))
+    if has_min_rent(data):
+        feats.append("Mindestmietdauer")
     if ad:
         out["features"] = json.dumps(feats, ensure_ascii=False)
     if out.get("quarter"):

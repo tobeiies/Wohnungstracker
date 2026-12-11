@@ -189,6 +189,7 @@ table.list tr.gone td { color: var(--muted); }
 .pill.priv { border-color: var(--s2); }
 .pill.drop { color: var(--good); border-color: var(--good); }
 .pill.feat { background: var(--accent-wash); border-color: transparent; color: var(--ink); margin: 1px 3px 1px 0; }
+.pill.feat.minrent { background: var(--critical); color: #fff; font-weight: 700; }
 .pill.new { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; letter-spacing: .03em; margin-right: 6px; }
 table.list tr.unseen td { font-weight: 600; }
 .mv { display: inline-block; padding: 1px 7px; border-radius: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -593,7 +594,11 @@ function moveCell(r) {
   return el("span", { class: "mv " + moveClass(r.move), title: r.available_from }, txt);
 }
 const FEAT_SHORT = { "Balkon/Terrasse": "Balkon", "Einbauküche": "EBK", "Aufzug": "Aufzug", "Keller": "Keller",
-  "Garten": "Garten", "barrierefrei": "barrierefrei", "Neubau": "Neubau", "betreutes Wohnen": "betreut" };
+  "Garten": "Garten", "barrierefrei": "barrierefrei", "Neubau": "Neubau", "betreutes Wohnen": "betreut", "Mindestmietdauer": "Miete" };
+// Ausstattungs-Tag; Mindestmietdauer (aus dem Beschreibungstext erkannt) rot als "Miete"
+const featPill = f => f === "Mindestmietdauer"
+  ? el("span", { class: "pill feat minrent", title: "Laut Beschreibung gibt es eine Mindestmietdauer / einen Kündigungsverzicht" }, "Miete")
+  : el("span", { class: "pill feat" }, FEAT_SHORT[f] || f);
 
 function prep(r) {
   r.move = parseMove(r.available_from);
@@ -840,7 +845,7 @@ function rowCells(r) {
   star.onclick = e => { e.stopPropagation(); r.star = r.star ? 0 : 1; saveNote(r); render(); };
   return [star, el("span", {}, newPill(r), dLong(r.first_seen)), r.days + (r.censored ? "+" : ""), r.stadtteil, fmt(r.rooms, nf1), fmt(r.sqm),
     eur(r.cold_rent), eur(r.warm_rent), fmt(r.eur_sqm, nf2), moveCell(r),
-    el("span", {}, r.feat.map(f => el("span", { class: "pill feat" }, FEAT_SHORT[f] || f))),
+    el("span", {}, r.feat.map(featPill)),
     r.private === 1 ? el("span", { class: "pill priv" }, "privat") : WATCH() ? (r.private === 0 || r.realtor ? "Makler" : "–") : (r.realtor || (r.private === 0 ? "Makler" : "–")),
     r.my_status ? el("span", { class: "pill" }, r.my_status) : "",
     el("span", {}, titleWithStreet(r),r.gone_since ? el("span", { class: "pill", style: "margin-left:6px" }, "weg seit " + dLong(r.gone_since)) : null, r.drop ? el("span", { class: "pill drop", style: "margin-left:6px" }, "↓ Preis") : null,
@@ -871,7 +876,7 @@ function mobileCard(r) {
       r.drop ? pill("drop", "↓ Preis") : null,
       r.high_demand === 1 ? pill("", "gefragt") : null,
       r.my_status ? pill("", r.my_status) : null,
-      ...r.feat.map(f => pill("feat", FEAT_SHORT[f] || f))));
+      ...r.feat.map(featPill)));
 }
 
 function renderTable(table, rows, info, limit, emptyMsg = "Keine Inserate für diese Filter") {
