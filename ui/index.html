@@ -928,8 +928,9 @@ function renderMap() {
     layer = L.layerGroup().addTo(map);
   }
   setTimeout(() => map.invalidateSize(), 0);
-  // angefragt = gelb, Besichtigung = grün: groesser, obenauf und unabhaengig von den Filtern (solange online)
-  const MARK = { "angefragt": "#f5c400", "Besichtigung": "#1fbf4f" };
+  // angefragt = gelb, Besichtigung/beworben = grün: groesser, obenauf und unabhaengig von den Filtern (solange online)
+  const MARK = { "angefragt": "#f5c400", "Besichtigung": "#1fbf4f", "beworben": "#1fbf4f" };
+  const LEGEND = [["angefragt", ["angefragt"]], ["Besichtigung / beworben", ["Besichtigung", "beworben"]]];
   const marked = r => MARK[r.my_status] && !r.gone_since;
   const rows = ALL.filter(r => r.lat && r.lon && (marked(r) || (baseFilter(r) && inPeriod(r) && statusOk(r))))
     .sort((a, b) => !!marked(a) - !!marked(b));
@@ -939,10 +940,10 @@ function renderMap() {
   const col = v => v == null ? css("--muted") : ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor((v - lo) / (hi - lo || 1) * ramp.length)))];
   $("#mapRamp").replaceChildren(...ramp.map(c => el("span", { style: `background:${c}` })));
   $("#mapLo").textContent = nf0.format(lo) + " €"; $("#mapHi").textContent = nf0.format(hi) + " €";
-  const nm = s => rows.filter(r => marked(r) && r.my_status === s).length;
+  const nm = ss => rows.filter(r => marked(r) && ss.includes(r.my_status)).length;
   $("#mapInfo").replaceChildren(`· ${fmt(rows.length)} Inserate mit Koordinaten · `,
-    ...Object.entries(MARK).map(([s, c]) => el("span", { style: "margin-left:8px;white-space:nowrap" },
-      el("span", { style: `display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};border:2px solid #111;vertical-align:-2px;margin-right:4px` }), `${s} (${nm(s)})`)));
+    ...LEGEND.map(([label, ss]) => el("span", { style: "margin-left:8px;white-space:nowrap" },
+      el("span", { style: `display:inline-block;width:11px;height:11px;border-radius:50%;background:${MARK[ss[0]]};border:2px solid #111;vertical-align:-2px;margin-right:4px` }), `${label} (${nm(ss)})`)));
   layer.clearLayers();
   // Gebiete immer einzeichnen; das aktive kraeftiger
   let fitTo = null;
