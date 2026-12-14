@@ -82,11 +82,12 @@ Statt nur „was ist gerade online“ beantwortet der Tracker auch:
 | `pi/setup.sh` | Richtet Dienst, Scan-Zeitplan, Zeitzone, Neustart-Regeln und WLAN ein |
 | `pi/caddy.sh` | HTTPS + Passwortschutz mit Caddy |
 | `pi/dyndns.sh` | Eigener Name über dynv6 + IPv6-Update alle 5 Minuten |
+| `pi/ipv64-update.sh` | IPv6-Adresse an ipv64.net melden (für den IPv4-Zugang über CDN64) |
 | `pi/git-sichern.sh` | Nächtliche Sicherung des Codes nach GitHub |
 | `pi/db-export.sh` | Erzeugt eine konsistente Kopie der Datenbank für das Backup |
 
 **Nicht im Repo** (siehe `.gitignore`): die Datenbank `wohnungen.db`, Logs und Berichte.
-**Geheimnisse** liegen nur auf dem Pi: dynv6-Token in `~/.dynv6`, Login-Hash in `/etc/caddy/Caddyfile`.
+**Geheimnisse** liegen nur auf dem Pi: dynv6-Token in `~/.dynv6`, ipv64-Key in `~/.ipv64`, Login-Hash in `/etc/caddy/Caddyfile`.
 
 ---
 
@@ -110,7 +111,7 @@ python3 tracker.py reparse   # gespeicherte Rohdaten neu auswerten
 | Wann | Was |
 |---|---|
 | 6, 8, 10, 14, 18 Uhr | Scan (`tracker.py daily`) |
-| alle 5 Minuten | IPv6-Adresse an dynv6 melden |
+| alle 5 Minuten | IPv6-Adresse an dynv6 melden; an ipv64 nur bei Änderung (sonst 1× am Tag) |
 | 3:30 Uhr | Code-Änderungen nach GitHub sichern |
 | bei Anmeldung am PC | Datenbank auf den Windows-PC sichern |
 
@@ -120,17 +121,24 @@ Oberfläche (`wohnungstracker.service`) und Caddy starten nach Absturz oder Neus
 
 ## 🌐 Zugriff von außen
 
-Die Oberfläche ist unter **https://wohnungstracker.dynv6.net** erreichbar (mit Login).
+| Adresse | Erreichbar über | Weg |
+|---|---|---|
+| **https://wohnungstracker.ipv64.de** | IPv4 **und** IPv6 – funktioniert überall | IPv4 über den CDN64-Proxy von ipv64.net, IPv6 direkt auf den Pi |
+| https://wohnungstracker.dynv6.net | nur IPv6 | direkt auf den Pi |
 
-⚠️ Der Anschluss (NetCologne) läuft über **DS-Lite** – es gibt keine eigene öffentliche IPv4-Adresse.
-Der Tracker ist daher **nur per IPv6** erreichbar. In Netzen ohne IPv6 (manche Mobilfunk-, Firmen- oder
-Hotel-WLANs) klappt der Zugriff nicht. Abhilfe: bei NetCologne Dual-Stack mit öffentlicher IPv4 beantragen
-oder einen Cloudflare Tunnel einrichten.
+⚠️ Der Anschluss (NetCologne) läuft über **DS-Lite** – es gibt keine eigene öffentliche IPv4-Adresse, Portfreigaben
+für IPv4 wirken nicht. Deshalb nimmt für IPv4-Besucher ein Server von ipv64.net (CDN64, Modus 3, „Nur IPv4 über CDN64“)
+die Verbindung an und reicht sie per IPv6 an den Pi weiter. Dabei endet TLS bei ipv64 – IPv4-Zugriffe (inkl. Login)
+sind für ipv64 lesbar. Free-Konto: 10 GB/Monat; die Oberfläche komprimiert ihre Antworten (gzip), ein Seitenaufruf
+kostet so ca. 0,3 MB. Die echte Besucher-IP schickt ipv64 in `X-Real-IP` (wichtig für Brasilien → pink).
+
+Der Pi meldet seine IPv6-Adresse selbst: an dynv6 alle 5 Minuten (`~/dynv6-update.sh`), an ipv64 nur bei Änderung
+(`pi/ipv64-update.sh`, Key in `~/.ipv64`, Log `~/ipv64.log`; Free-Konto max. 64 Updates/Tag).
 
 FRITZ!Box-Einstellungen:
-- Portfreigaben 80 + 443 (IPv4 + IPv6) auf den Pi (`192.168.178.10`)
-- DNS-Rebind-Schutz: Ausnahme für `wohnungstracker.dynv6.net`
-- Keine DynDNS in der FRITZ!Box – das übernimmt der Pi selbst
+- Portfreigaben 80 + 443 (IPv6) auf den Pi (`192.168.178.10`)
+- DNS-Rebind-Schutz: Ausnahme für `wohnungstracker.dynv6.net` und `wohnungstracker.ipv64.de`
+- Keine DynDNS in der FRITZ!Box – das übernimmt der Pi selbst (die FRITZ!Box würde ihre eigene statt der Pi-Adresse melden)
 
 ---
 

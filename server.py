@@ -1,6 +1,7 @@
 """Lokale Web-Oberflaeche fuer den Wohnungstracker (nur Python-Standardbibliothek)."""
 import bisect
 import datetime as dt
+import gzip
 import ipaddress
 import json
 import re
@@ -335,6 +336,12 @@ def make_handler(app):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Cache-Control", "no-store")
+            # komprimieren spart v.a. bei /api/listings (~1,8 MB -> ~0,2 MB) – wichtig fuers CDN64-Volumen
+            if len(data) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                data = gzip.compress(data, compresslevel=5)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
 
@@ -345,6 +352,15 @@ def make_handler(app):
                 fwd = self.headers.get("X-Forwarded-For")
                 if fwd:
                     ip = fwd.split(",")[-1].strip()
+                # ueber CDN64 (IPv4-Besucher von wohnungstracker.ipv64.de) steht in X-Forwarded-For nur der
+                # ipv64-Server; die echte Adresse schickt ipv64 in X-Real-IP (Caddy reicht sie unveraendert durch)
+                real = (self.headers.get("X-Real-IP") or "").strip()
+                if real and "ipv64" in (self.headers.get("Host") or ""):
+                    try:
+                        ipaddress.ip_address(real)
+                        ip = real
+                    except ValueError:
+                        pass
             return ip
 
         def do_GET(self):
