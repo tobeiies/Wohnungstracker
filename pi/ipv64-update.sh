@@ -11,7 +11,11 @@ case "$RAW" in
   *) KEY="$RAW" ;;
 esac
 [ -n "$KEY" ] || { echo "kein Key in ~/.ipv64"; exit 1; }
-IP6=$(ip -6 -o addr show scope global | grep -v temporary | grep -v deprecated | awk '{print $4}' | cut -d/ -f1 | grep -vi '^f[cd]' | head -n1)
+# WLAN bevorzugt (Portfreigabe in der FRITZ!Box zeigt auf die WLAN-Kennung), sonst Kabel
+for IF in wlan0 eth0; do
+  IP6=$(ip -6 -o addr show dev $IF scope global 2>/dev/null | grep -v temporary | grep -v deprecated | awk '{print $4}' | cut -d/ -f1 | grep -vi '^f[cd]' | head -n1)
+  [ -n "$IP6" ] && break
+done
 [ -n "$IP6" ] || { echo "keine IPv6-Adresse gefunden"; exit 1; }
 if [ "$(cat "$LAST" 2>/dev/null)" = "$IP6" ] && [ -n "$(find "$LAST" -mmin -1440 2>/dev/null)" ]; then
   exit 0   # unveraendert und heute schon gemeldet
